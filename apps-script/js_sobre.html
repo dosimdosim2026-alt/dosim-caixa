@@ -1,0 +1,100 @@
+<script>
+/** Versão desta TELA. Igual à do servidor (Version.gs) e à do package.json: um teste confere.
+ *  minServidor = menor versão do servidor com a qual esta tela funciona (aumente quando a tela passar a exigir algo novo). */
+const APP_INFO = { versao: '1.4.0', data: '2026-11-23', minServidor: '1.4.0', desenvolvedor: 'DevDias Tech Solutions' };
+
+/** Compara versões "a.b.c": -1, 0 ou 1. Vazio/indefinido é mais antigo que qualquer versão. */
+function cmpVersao(a, b) {
+  if (!a && !b) return 0; if (!a) return -1; if (!b) return 1;
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) { const x = pa[i] || 0, y = pb[i] || 0; if (x !== y) return x < y ? -1 : 1; }
+  return 0;
+}
+/** ok | servidor-novo (a tela ficou para trás) | diferente (servidor mais antigo, mas compatível) | servidor-antigo (não serve para esta tela) */
+function situacaoVersao(tela, servidor, minServidor) {
+  if (cmpVersao(servidor, minServidor) < 0) return 'servidor-antigo';
+  const c = cmpVersao(servidor, tela);
+  return c === 0 ? 'ok' : c > 0 ? 'servidor-novo' : 'diferente';
+}
+function modoExecucao(a) {
+  if (a.gas) return 'Link do Apps Script (navegador)';
+  return a.standalone ? 'Aplicativo instalado (PWA)' : 'Navegador (PWA)';
+}
+
+/** Conteúdo da janela "Sobre": versões da tela e do servidor, como está rodando e os créditos. */
+function sobreHtml(info, srv, modo, gas) {
+  const sit = srv && srv.versao !== undefined ? situacaoVersao(info.versao, srv.versao, info.minServidor) : 'sem-consulta';
+  const chip = { ok: '<i class="chip ok">Em dia</i>', 'servidor-novo': '<i class="chip warn">Tela desatualizada</i>', diferente: '<i class="chip warn">Servidor desatualizado</i>',
+    'servidor-antigo': '<i class="chip bad">Servidor antigo</i>', 'sem-consulta': '<i class="chip">Não consultado</i>' }[sit];
+  const aviso = { 'servidor-novo': 'O servidor está mais novo que esta tela. Toque em “Atualizar aplicativo”.',
+    diferente: 'O servidor (Apps Script) está numa versão anterior à desta tela. Quem administra deve publicar o Apps Script.',
+    'servidor-antigo': 'O servidor (Apps Script) está muito desatualizado para esta tela. Quem administra deve publicar o Apps Script.',
+    'sem-consulta': 'Não foi possível consultar a versão do servidor agora (sem internet?).' }[sit] || '';
+  const dt = d => (d ? ' · ' + fmtDMA(d) : '');
+  const srvTxt = srv && srv.versao ? `v${esc(srv.versao)}${dt(srv.data)}` : (sit === 'sem-consulta' ? '—' : 'anterior à 1.4.0');
+  return `<dl class="ver">
+      <dt>Aplicativo (tela)</dt><dd>v${esc(info.versao)}${dt(info.data)}</dd>
+      <dt>Servidor</dt><dd>${srvTxt} ${chip}</dd>
+      <dt>Execução</dt><dd>${esc(modo)}</dd></dl>
+    ${aviso ? `<div class="aviso-versao">${aviso}</div>` : ''}
+    ${gas ? '' : '<button class="btn" data-upd style="width:100%">Atualizar aplicativo</button>'}
+    <p class="credito">Desenvolvido por <b>${esc(info.desenvolvedor)}</b><br>© 2026 ${esc(info.desenvolvedor)}. Todos os direitos reservados.</p>`;
+}
+
+/** Limpa o cache e os service workers e recarrega: traz a versão mais recente publicada. */
+async function atualizarApp() {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.getRegistrations)
+      await Promise.all((await navigator.serviceWorker.getRegistrations()).map(r => r.unregister()));
+    if (typeof caches !== 'undefined') await Promise.all((await caches.keys()).map(k => caches.delete(k)));
+  } catch (e) { /* mesmo assim recarrega */ }
+  location.reload();
+}
+
+const Versao = {
+  KEY: 'cx-auto-upd',
+  tentada() { try { return localStorage.getItem(this.KEY) || ''; } catch (e) { return null; } },      // null = sem armazenamento
+  marcar(v) { try { localStorage.setItem(this.KEY, v); } catch (e) { /* sem armazenamento */ } },
+  /** bloquear (servidor antigo demais) | atualizar (tela ficou para trás: 1 tentativa por versão, sem laço) | seguir */
+  decidir(tela, servidor, min, jaTentou) {
+    const sit = situacaoVersao(tela, servidor, min);
+    if (sit === 'servidor-antigo') return 'bloquear';
+    if (sit === 'servidor-novo' && jaTentou !== null && jaTentou !== servidor) return 'atualizar';
+    return 'seguir';
+  },
+  /** Roda antes de carregar qualquer dado. Em caso de bloqueio/atualização nunca resolve (o app não segue). */
+  async verificar() {
+    const srv = Store.servidor || {};
+    const acao = this.decidir(APP_INFO.versao, srv.versao, APP_INFO.minServidor, this.tentada());
+    if (acao === 'atualizar') { this.marcar(srv.versao); await atualizarApp(); return new Promise(() => {}); }
+    if (acao === 'bloquear') { this.telaBloqueio(srv); return new Promise(() => {}); }
+  },
+  telaBloqueio(srv) {
+    const box = h(`<div class="lock"><div class="lock-card">
+      <h1>Atualização necessária</h1>
+      <p class="muted">Esta tela (v${esc(APP_INFO.versao)}) precisa de um servidor mais novo. O servidor está ${srv.versao ? 'na v' + esc(srv.versao) : 'numa versão anterior à ' + esc(APP_INFO.minServidor)}.</p>
+      <p class="muted" style="font-size:13px">Quem administra o sistema precisa publicar o Apps Script. Depois, tente de novo.</p>
+      <button class="btn primary" id="vz-retry">Tentar novamente</button><button class="btn" id="vz-upd">Atualizar aplicativo</button>
+      <p class="muted" style="font-size:12px">${esc(APP_INFO.desenvolvedor)}</p></div></div>`);
+    document.body.append(box);
+    $('#vz-retry', box).onclick = () => location.reload();
+    $('#vz-upd', box).onclick = () => atualizarApp();
+  }
+};
+
+const Sobre = {
+  async abrir() {
+    const gas = typeof google !== 'undefined' && !!(google.script && google.script.run);
+    const standalone = !!(typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches) || !!(typeof navigator !== 'undefined' && navigator.standalone);
+    const modo = modoExecucao({ gas, standalone });
+    UI.modal('Sobre o aplicativo', sobreHtml(APP_INFO, Store.servidor || null, modo, gas), (box, close) => {
+      box.addEventListener('click', e => { if (e.target.closest('[data-upd]')) atualizarApp(); });
+      // confere o servidor de novo, ao vivo, e atualiza a janela
+      API.call('auth.status', {}, '').then(st => {
+        Store.servidor = { versao: st.versao || '', data: st.data || '' };
+        box.innerHTML = sobreHtml(APP_INFO, Store.servidor, modo, gas);
+      }).catch(() => { /* mantém o que já está na tela */ });
+    });
+  }
+};
+</script>

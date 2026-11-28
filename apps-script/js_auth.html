@@ -7,6 +7,8 @@ const Auth = {
 
   async ensure() {
     const st = await API.call('auth.status', {}, '');
+    Store.servidor = { versao: st.versao || '', data: st.data || '' };
+    await Versao.verificar();                         // servidor antigo: tela de aviso (nada de erro técnico)
     if (!st.required) return;
     const guardado = this.saved();
     if (guardado) {
@@ -26,7 +28,8 @@ const Auth = {
         <input id="lk-pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="PIN">
         <label class="chk"><input type="checkbox" id="lk-keep" checked> Manter neste aparelho</label>
         <p class="lock-err" id="lk-err" role="alert" hidden></p>
-        <button class="btn primary" id="lk-go">Entrar</button></div></div>`);
+        <button class="btn primary" id="lk-go">Entrar</button>
+        <p class="muted" style="font-size:12px">v${esc(APP_INFO.versao)} · ${esc(APP_INFO.desenvolvedor)}</p></div></div>`);
       document.body.append(box);
       const pinEl = $('#lk-pin', box), err = $('#lk-err', box), go = $('#lk-go', box);
       const enter = async () => {

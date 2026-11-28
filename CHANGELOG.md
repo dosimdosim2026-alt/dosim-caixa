@@ -3,6 +3,23 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.4.0] - 2026-11-23
+
+### Publicação segura (não vai ao ar com erro)
+- **Trava no GitHub Actions:** antes de publicar a PWA, o pipeline confere o Apps Script no ar (`scripts/verify-server.js`): a versão precisa ser a do projeto. Com o segredo `APP_PIN` no GitHub, faz também um teste completo (bootstrap, lançamentos e painel dia/mês/ano). Depois de publicar, confere se a PWA no ar está na versão certa. Se algo falhar, o Pages **não** é atualizado.
+- **`.\scripts\deploy.ps1`** agora confere, no final, o servidor publicado e avisa para NÃO enviar a PWA se falhar. **`.\scripts\publicar.ps1`** faz tudo na ordem certa (testes → Apps Script → conferência → git push) e para no primeiro erro.
+- **A tela confere as versões ao abrir**, antes de pedir qualquer dado: servidor antigo demais → aviso "Atualização necessária" (em vez de erro técnico); tela atrás do servidor → atualiza o cache sozinha, uma vez por versão.
+
+### Novidades
+- **Botão "Dar baixa"** (termo de mercado para quitar um título) nas contas a pagar e a receber do painel, no lugar de "Pagar"/"Receber"; a janela abre como "Registrar pagamento/recebimento". O resultado continua "Pago"/"Recebido".
+- **Ícone ⓘ (Sobre)** no topo (celular) e na barra lateral (computador): versão da tela e do servidor (com data), como o app está rodando e o botão **Atualizar aplicativo** (limpa o cache da PWA). Créditos: **DevDias Tech Solutions**. A tela de PIN também mostra a versão.
+- O servidor informa a versão (`auth.status`); um teste garante que package.json, servidor, tela e service worker têm a mesma versão e data.
+
+### Correções
+- REG-018 — tela nova falando com servidor antigo mostrava erro técnico (`Cannot read properties of undefined (reading 'slice')`) em vez de avisar.
+- REG-019 — rótulo do período saía "Qui., 01 De Out. De 2026" (maiúscula em "de").
+- REG-020 — a PWA podia ir ao ar com o servidor (Apps Script) desatualizado.
+
 ## [1.3.0] - 2026-11-22
 
 ### Mudança de regra: regime de caixa

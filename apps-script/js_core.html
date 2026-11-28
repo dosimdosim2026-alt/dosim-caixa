@@ -75,6 +75,7 @@ const ICONS = {
   clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
   box:'<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
   grid:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
+  info:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
   dots:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'
@@ -203,11 +204,12 @@ const App = {
     }).join('');
     $('#app').innerHTML = `
       <aside class="side"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div>
-        <div class="grow-nav">${items}</div><button class="btn primary" data-new>${ico('plus')} Novo lançamento</button></aside>
-      <header class="top"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div></header>
+        <div class="grow-nav">${items}</div><button class="nav" data-info>${ico('info')}<span>Sobre o app</span></button><button class="btn primary" data-new>${ico('plus')} Novo lançamento</button></aside>
+      <header class="top"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div><button class="ib" data-info aria-label="Sobre o aplicativo">${ico('info')}</button></header>
       <main id="view"></main><nav class="tabbar">${tabs}</nav>
       <button class="fab" data-new aria-label="Novo lançamento">${ico('plus')}</button>`;
     $('#app').onclick = e => {
+      if (e.target.closest('[data-info]')) { Sobre.abrir(); return; }
       const n = e.target.closest('.nav'), g = e.target.closest('[data-go]');
       if (n) this.go(n.dataset.id); if (g) this.go(g.dataset.go);
       if (e.target.closest('[data-new]')) Lanc.form();
@@ -228,7 +230,7 @@ const App = {
     if (this.cur.group) v.append(h(`<div class="seg subnav">${this.mods.filter(m => m.group === this.cur.group).map(m =>
       `<button data-go="${m.id}" class="${m.id === id ? 'on' : ''}">${esc(m.label)}</button>`).join('')}</div>`));
     try { await this.cur.render(v); }
-    catch (e) { v.append(h(`<div class="empty">Não foi possível carregar. ${esc(e.message)}</div>`)); }
+    catch (e) { v.append(h(`<div class="empty">Não foi possível carregar. ${esc(e.message)}<br><small>Se o erro persistir, toque em ⓘ (Sobre) e confira as versões.</small></div>`)); }
     v.classList.remove('busy');
   },
   refresh() { return this.cur && this.cur.refreshable === false ? Promise.resolve() : this.go(this.cur.id); }, // refreshable:false = não recarrega (evita perder edições)

@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const { loadBackend, GAS_DIR } = require('../helpers/gas-mock');
 const { loadFront, loadFullApp, scriptOf } = require('../helpers/front');
+const ROOT_ = path.join(__dirname, '..', '..');
 
 describe('REG-001 — datas viravam objeto Date no Sheets e apareciam trocadas/quebradas', () => {
   test('data gravada sem formato de texto volta como "aaaa-mm-dd"', () => {
@@ -181,5 +182,41 @@ describe('REG-017 — conta paga contava no mês do vencimento/lançamento e nã
     assert.equal(somaPainel(b, { periodo: 'mes', ref: '2026-11' }).saidas, 0);
     assert.equal(somaPainel(b, { periodo: 'dia', ref: '2027-01-02' }).saidas, 250);
     assert.equal(somaPainel(b, { periodo: 'ano', ref: '2027' }).saidas, 250); assert.equal(somaPainel(b, { periodo: 'ano', ref: '2026' }).saidas, 0);
+  });
+});
+
+describe('REG-018 — tela nova falando com servidor antigo mostrava erro técnico ("reading \'slice\'") em vez de avisar', () => {
+  test('servidor que não informa a versão (anterior à 1.4.0) bloqueia a tela com aviso, antes de pedir qualquer dado', async () => {
+    const g = loadFront(['js_core.html', 'js_sobre.html', 'js_auth.html'], { api: r => (r === 'auth.status' ? { required: false, brand: {} } : {}), globals: { location: { reload() {} }, navigator: {} } });
+    const fim = await Promise.race([g.eval('Auth.ensure()').then(() => 'seguiu'), new Promise(r => setTimeout(() => r('parou'), 40))]);
+    assert.equal(fim, 'parou'); assert.deepEqual(g.apiCalls.map(c => c.route), ['auth.status']);
+  });
+  test('App.start confere as versões (Auth.ensure) antes de carregar o bootstrap', () => {
+    const core = scriptOf('js_core.html'), auth = scriptOf('js_auth.html');
+    assert.ok(core.indexOf('Auth.ensure()') < core.indexOf("'core.bootstrap'")); assert.match(auth, /await Versao\.verificar\(\)/);
+  });
+  test('o painel enviava periodo/ref a um servidor que só entendia "mes": o servidor novo aceita os dois formatos', () => {
+    const b = loadBackend();
+    assert.equal(b.call('dashboard.summary', { mes: '2026-11', hoje: '2026-11-23' }).periodo, 'mes');
+    assert.equal(b.call('dashboard.summary', { periodo: 'dia', ref: '2026-11-23', hoje: '2026-11-23' }).periodo, 'dia');
+  });
+});
+
+describe('REG-019 — rótulo do período saía "Qui., 01 De Out. De 2026" (maiúscula em "de")', () => {
+  test('só a primeira letra do rótulo é maiúscula (sem text-transform: capitalize)', () => {
+    const css = fs.readFileSync(path.join(GAS_DIR, 'css.html'), 'utf8');
+    const mbar = css.match(/\.mbar\{[^}]*\}/)[0];
+    assert.ok(!/capitalize/.test(mbar)); assert.match(css, /\.mbar span::first-letter\{text-transform:uppercase\}/);
+  });
+});
+
+describe('REG-020 — a PWA podia ir ao ar com o servidor (Apps Script) desatualizado', () => {
+  test('o GitHub Actions confere o servidor publicado antes de publicar o Pages', () => {
+    const ci = fs.readFileSync(path.join(ROOT_, '.github', 'workflows', 'ci.yml'), 'utf8');
+    assert.ok(ci.indexOf('verify-server.js') > -1 && ci.indexOf('verify-server.js') < ci.indexOf('actions/deploy-pages'));
+  });
+  test('publicar.ps1 só envia a PWA depois de o deploy do Apps Script ter sido conferido', () => {
+    const p = fs.readFileSync(path.join(ROOT_, 'scripts', 'publicar.ps1'), 'utf8');
+    assert.ok(p.indexOf('deploy.ps1') > -1 && p.indexOf('deploy.ps1') < p.lastIndexOf('git push'));   // lastIndexOf: o comando real, não o comentário
   });
 });

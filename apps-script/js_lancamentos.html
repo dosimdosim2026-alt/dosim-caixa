@@ -4,7 +4,7 @@ const Lanc = {
   /** Dar baixa: pergunta a data do pagamento (dia em que o dinheiro saiu/entrou) e a forma usada. */
   baixa(item) {
     const pagar = item.tipo === 'saida';
-    UI.modal(pagar ? 'Pagar conta' : 'Receber', baixaHtml(item, today()), (box, close) => {
+    UI.modal(pagar ? 'Registrar pagamento' : 'Registrar recebimento', baixaHtml(item, today()), (box, close) => {
       box.addEventListener('click', e => {
         const b = e.target.closest('[data-confirm]'); if (!b) return;
         UI.busy(b, async () => {

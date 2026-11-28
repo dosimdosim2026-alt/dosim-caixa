@@ -82,10 +82,20 @@ Depois, em **Actions**, rode de novo o workflow (*Re-run all jobs*) se o primeir
 - **iPhone (Safari):** abra o endereço → **Compartilhar → Adicionar à Tela de Início**.
 - **Computador (Chrome/Edge):** ícone de instalar na barra de endereço.
 
+## Publicar com segurança (um comando)
+```powershell
+.\scripts\publicar.ps1 -Mensagem "O que mudou"
+```
+Ele roda os testes, publica o Apps Script, **confere a versão no ar** e só então envia a PWA (`git push`). Para no primeiro erro. Opcional: guarde o PIN em um arquivo `.app-pin` (ignorado pelo Git) e, no GitHub, crie o segredo `APP_PIN` (Settings → Secrets and variables → Actions) para ativar o teste completo do servidor.
+**Sempre nesta ordem: Apps Script primeiro, PWA depois.** O GitHub Actions bloqueia a PWA se o servidor estiver em outra versão.
+
+## Como saber o que está no ar
+Toque no ícone **ⓘ** (topo, no celular; "Sobre o app" na barra lateral, no computador): mostra a versão da tela, a versão do servidor, como o app está rodando e os créditos. "Atualizar aplicativo" limpa o cache da PWA.
+
 ## Rotina de atualização
 | O que mudou | O que fazer |
 |---|---|
-| Código do app (`apps-script/`) | `.\scripts\deploy.ps1` (build + testes + publica o Apps Script) **e** `git add .`, `git commit`, `git push` (atualiza a PWA) |
+| Código do app (`apps-script/`) | `.\scripts\publicar.ps1 -Mensagem "..."` (testa, publica o Apps Script, confere e só então atualiza a PWA) |
 | PWA (`pwa/`, ou qualquer tela do app) | aumente `VERSION` em `pwa/sw.js` **e** `version` no `package.json`, `npm run build`, `git commit`, `git push` — o Actions publica; o app instalado atualiza na próxima abertura |
 | Logo/ícones | troque `assets/logo-dosim.png` → `pip install pillow` → `npm run icons` |
 | Qualquer correção ou novidade | teste + `CHANGELOG.md` (veja `TESTING.md`) |

@@ -113,7 +113,8 @@ input[type=color]{padding:3px;cursor:pointer}input[type=range]{padding:0;height:
 .menu button:hover{background:var(--surface-2)}
 
 /* Listas */
-.mbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;padding:6px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);text-transform:capitalize;font-weight:700}
+.mbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;padding:6px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-weight:700}
+.mbar span::first-letter{text-transform:uppercase}
 .list{display:flex;flex-direction:column;gap:8px}
 .item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;transition:border-color .15s}
 .item:hover{border-color:var(--primary)}
@@ -155,6 +156,11 @@ svg.chart text.v{font-size:11px;font-weight:600}svg.chart text.v.in{fill:var(--i
 .toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,16px);background:var(--text);color:var(--bg);padding:11px 18px;border-radius:99px;font-weight:600;z-index:99;opacity:0;transition:.3s;max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}.toast.err{background:var(--danger);color:#fff}
 
+/* Sobre / versão */
+.chip.ok{background:color-mix(in srgb,var(--in) 18%,transparent);color:var(--in)}.chip.bad{background:color-mix(in srgb,var(--danger) 18%,transparent);color:var(--danger)}
+.ver{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0 0 14px;font-size:14px}.ver dt{color:var(--muted)}.ver dd{margin:0;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.aviso-versao{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#F59E0B 16%,transparent);color:#92400E;font-size:13.5px;margin-bottom:12px}
+.credito{margin-top:16px;padding-top:14px;border-top:1px solid var(--border);text-align:center;font-size:13px;color:var(--muted)}
 /* Tela de PIN */
 .lock{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px;background:linear-gradient(160deg,var(--primary),color-mix(in srgb,var(--primary) 55%,#000))}
 .lock-card{width:100%;max-width:340px;display:flex;flex-direction:column;gap:14px;align-items:stretch;text-align:center;padding:28px 22px;background:var(--surface);border-radius:calc(var(--radius) + 8px);box-shadow:var(--shadow)}
@@ -252,6 +258,7 @@ const ICONS = {
   clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
   box:'<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
   grid:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
+  info:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
   dots:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'
@@ -380,11 +387,12 @@ const App = {
     }).join('');
     $('#app').innerHTML = `
       <aside class="side"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div>
-        <div class="grow-nav">${items}</div><button class="btn primary" data-new>${ico('plus')} Novo lançamento</button></aside>
-      <header class="top"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div></header>
+        <div class="grow-nav">${items}</div><button class="nav" data-info>${ico('info')}<span>Sobre o app</span></button><button class="btn primary" data-new>${ico('plus')} Novo lançamento</button></aside>
+      <header class="top"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div><button class="ib" data-info aria-label="Sobre o aplicativo">${ico('info')}</button></header>
       <main id="view"></main><nav class="tabbar">${tabs}</nav>
       <button class="fab" data-new aria-label="Novo lançamento">${ico('plus')}</button>`;
     $('#app').onclick = e => {
+      if (e.target.closest('[data-info]')) { Sobre.abrir(); return; }
       const n = e.target.closest('.nav'), g = e.target.closest('[data-go]');
       if (n) this.go(n.dataset.id); if (g) this.go(g.dataset.go);
       if (e.target.closest('[data-new]')) Lanc.form();
@@ -405,7 +413,7 @@ const App = {
     if (this.cur.group) v.append(h(`<div class="seg subnav">${this.mods.filter(m => m.group === this.cur.group).map(m =>
       `<button data-go="${m.id}" class="${m.id === id ? 'on' : ''}">${esc(m.label)}</button>`).join('')}</div>`));
     try { await this.cur.render(v); }
-    catch (e) { v.append(h(`<div class="empty">Não foi possível carregar. ${esc(e.message)}</div>`)); }
+    catch (e) { v.append(h(`<div class="empty">Não foi possível carregar. ${esc(e.message)}<br><small>Se o erro persistir, toque em ⓘ (Sobre) e confira as versões.</small></div>`)); }
     v.classList.remove('busy');
   },
   refresh() { return this.cur && this.cur.refreshable === false ? Promise.resolve() : this.go(this.cur.id); }, // refreshable:false = não recarrega (evita perder edições)
@@ -413,6 +421,106 @@ const App = {
     try { await Auth.ensure(); const b = await API.call('core.bootstrap'); Store.config = b.config; Store.categorias = b.categorias; Store.catalogo = b.catalogo; Store.contatos = b.contatos; }
     catch (e) { $('#app').innerHTML = `<div class="empty" style="margin:auto">Erro ao iniciar: ${esc(e.message)}</div>`; return; }
     this.shell(); Theme.apply(Store.config); this.go(this.mods[0].id);
+  }
+};
+</script>
+<script>
+/** Versão desta TELA. Igual à do servidor (Version.gs) e à do package.json: um teste confere.
+ *  minServidor = menor versão do servidor com a qual esta tela funciona (aumente quando a tela passar a exigir algo novo). */
+const APP_INFO = { versao: '1.4.0', data: '2026-11-23', minServidor: '1.4.0', desenvolvedor: 'DevDias Tech Solutions' };
+
+/** Compara versões "a.b.c": -1, 0 ou 1. Vazio/indefinido é mais antigo que qualquer versão. */
+function cmpVersao(a, b) {
+  if (!a && !b) return 0; if (!a) return -1; if (!b) return 1;
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) { const x = pa[i] || 0, y = pb[i] || 0; if (x !== y) return x < y ? -1 : 1; }
+  return 0;
+}
+/** ok | servidor-novo (a tela ficou para trás) | diferente (servidor mais antigo, mas compatível) | servidor-antigo (não serve para esta tela) */
+function situacaoVersao(tela, servidor, minServidor) {
+  if (cmpVersao(servidor, minServidor) < 0) return 'servidor-antigo';
+  const c = cmpVersao(servidor, tela);
+  return c === 0 ? 'ok' : c > 0 ? 'servidor-novo' : 'diferente';
+}
+function modoExecucao(a) {
+  if (a.gas) return 'Link do Apps Script (navegador)';
+  return a.standalone ? 'Aplicativo instalado (PWA)' : 'Navegador (PWA)';
+}
+
+/** Conteúdo da janela "Sobre": versões da tela e do servidor, como está rodando e os créditos. */
+function sobreHtml(info, srv, modo, gas) {
+  const sit = srv && srv.versao !== undefined ? situacaoVersao(info.versao, srv.versao, info.minServidor) : 'sem-consulta';
+  const chip = { ok: '<i class="chip ok">Em dia</i>', 'servidor-novo': '<i class="chip warn">Tela desatualizada</i>', diferente: '<i class="chip warn">Servidor desatualizado</i>',
+    'servidor-antigo': '<i class="chip bad">Servidor antigo</i>', 'sem-consulta': '<i class="chip">Não consultado</i>' }[sit];
+  const aviso = { 'servidor-novo': 'O servidor está mais novo que esta tela. Toque em “Atualizar aplicativo”.',
+    diferente: 'O servidor (Apps Script) está numa versão anterior à desta tela. Quem administra deve publicar o Apps Script.',
+    'servidor-antigo': 'O servidor (Apps Script) está muito desatualizado para esta tela. Quem administra deve publicar o Apps Script.',
+    'sem-consulta': 'Não foi possível consultar a versão do servidor agora (sem internet?).' }[sit] || '';
+  const dt = d => (d ? ' · ' + fmtDMA(d) : '');
+  const srvTxt = srv && srv.versao ? `v${esc(srv.versao)}${dt(srv.data)}` : (sit === 'sem-consulta' ? '—' : 'anterior à 1.4.0');
+  return `<dl class="ver">
+      <dt>Aplicativo (tela)</dt><dd>v${esc(info.versao)}${dt(info.data)}</dd>
+      <dt>Servidor</dt><dd>${srvTxt} ${chip}</dd>
+      <dt>Execução</dt><dd>${esc(modo)}</dd></dl>
+    ${aviso ? `<div class="aviso-versao">${aviso}</div>` : ''}
+    ${gas ? '' : '<button class="btn" data-upd style="width:100%">Atualizar aplicativo</button>'}
+    <p class="credito">Desenvolvido por <b>${esc(info.desenvolvedor)}</b><br>© 2026 ${esc(info.desenvolvedor)}. Todos os direitos reservados.</p>`;
+}
+
+/** Limpa o cache e os service workers e recarrega: traz a versão mais recente publicada. */
+async function atualizarApp() {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.getRegistrations)
+      await Promise.all((await navigator.serviceWorker.getRegistrations()).map(r => r.unregister()));
+    if (typeof caches !== 'undefined') await Promise.all((await caches.keys()).map(k => caches.delete(k)));
+  } catch (e) { /* mesmo assim recarrega */ }
+  location.reload();
+}
+
+const Versao = {
+  KEY: 'cx-auto-upd',
+  tentada() { try { return localStorage.getItem(this.KEY) || ''; } catch (e) { return null; } },      // null = sem armazenamento
+  marcar(v) { try { localStorage.setItem(this.KEY, v); } catch (e) { /* sem armazenamento */ } },
+  /** bloquear (servidor antigo demais) | atualizar (tela ficou para trás: 1 tentativa por versão, sem laço) | seguir */
+  decidir(tela, servidor, min, jaTentou) {
+    const sit = situacaoVersao(tela, servidor, min);
+    if (sit === 'servidor-antigo') return 'bloquear';
+    if (sit === 'servidor-novo' && jaTentou !== null && jaTentou !== servidor) return 'atualizar';
+    return 'seguir';
+  },
+  /** Roda antes de carregar qualquer dado. Em caso de bloqueio/atualização nunca resolve (o app não segue). */
+  async verificar() {
+    const srv = Store.servidor || {};
+    const acao = this.decidir(APP_INFO.versao, srv.versao, APP_INFO.minServidor, this.tentada());
+    if (acao === 'atualizar') { this.marcar(srv.versao); await atualizarApp(); return new Promise(() => {}); }
+    if (acao === 'bloquear') { this.telaBloqueio(srv); return new Promise(() => {}); }
+  },
+  telaBloqueio(srv) {
+    const box = h(`<div class="lock"><div class="lock-card">
+      <h1>Atualização necessária</h1>
+      <p class="muted">Esta tela (v${esc(APP_INFO.versao)}) precisa de um servidor mais novo. O servidor está ${srv.versao ? 'na v' + esc(srv.versao) : 'numa versão anterior à ' + esc(APP_INFO.minServidor)}.</p>
+      <p class="muted" style="font-size:13px">Quem administra o sistema precisa publicar o Apps Script. Depois, tente de novo.</p>
+      <button class="btn primary" id="vz-retry">Tentar novamente</button><button class="btn" id="vz-upd">Atualizar aplicativo</button>
+      <p class="muted" style="font-size:12px">${esc(APP_INFO.desenvolvedor)}</p></div></div>`);
+    document.body.append(box);
+    $('#vz-retry', box).onclick = () => location.reload();
+    $('#vz-upd', box).onclick = () => atualizarApp();
+  }
+};
+
+const Sobre = {
+  async abrir() {
+    const gas = typeof google !== 'undefined' && !!(google.script && google.script.run);
+    const standalone = !!(typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches) || !!(typeof navigator !== 'undefined' && navigator.standalone);
+    const modo = modoExecucao({ gas, standalone });
+    UI.modal('Sobre o aplicativo', sobreHtml(APP_INFO, Store.servidor || null, modo, gas), (box, close) => {
+      box.addEventListener('click', e => { if (e.target.closest('[data-upd]')) atualizarApp(); });
+      // confere o servidor de novo, ao vivo, e atualiza a janela
+      API.call('auth.status', {}, '').then(st => {
+        Store.servidor = { versao: st.versao || '', data: st.data || '' };
+        box.innerHTML = sobreHtml(APP_INFO, Store.servidor, modo, gas);
+      }).catch(() => { /* mantém o que já está na tela */ });
+    });
   }
 };
 </script>
@@ -425,6 +533,8 @@ const Auth = {
 
   async ensure() {
     const st = await API.call('auth.status', {}, '');
+    Store.servidor = { versao: st.versao || '', data: st.data || '' };
+    await Versao.verificar();                         // servidor antigo: tela de aviso (nada de erro técnico)
     if (!st.required) return;
     const guardado = this.saved();
     if (guardado) {
@@ -444,7 +554,8 @@ const Auth = {
         <input id="lk-pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="PIN">
         <label class="chk"><input type="checkbox" id="lk-keep" checked> Manter neste aparelho</label>
         <p class="lock-err" id="lk-err" role="alert" hidden></p>
-        <button class="btn primary" id="lk-go">Entrar</button></div></div>`);
+        <button class="btn primary" id="lk-go">Entrar</button>
+        <p class="muted" style="font-size:12px">v${esc(APP_INFO.versao)} · ${esc(APP_INFO.desenvolvedor)}</p></div></div>`);
       document.body.append(box);
       const pinEl = $('#lk-pin', box), err = $('#lk-err', box), go = $('#lk-go', box);
       const enter = async () => {
@@ -496,7 +607,7 @@ function barChartSvg(serie, W, opts) {
 /** Radar de contas em aberto (a pagar / a receber), de todos os meses, com vencimento e botão de baixa. */
 const Radar = { tipo: 'saida' };
 function radarHtml(d, hoje) {
-  const pagar = Radar.tipo === 'saida', b = pagar ? d.contasPagar : d.contasReceber, acao = pagar ? 'Pagar' : 'Receber';
+  const pagar = Radar.tipo === 'saida', b = pagar ? d.contasPagar : d.contasReceber, acao = 'Dar baixa';                       // termo de mercado: dar baixa no título (a pagar ou a receber)
   const resumo = (b.vencidas.qtd ? `<span class="neg">${b.vencidas.qtd} vencida${b.vencidas.qtd > 1 ? 's' : ''} · ${brl(b.vencidas.total)}</span>` : '<span class="muted">Nenhuma vencida</span>')
     + `<span>Próximos 7 dias · ${brl(b.proximos7.total)}</span>`;
   const linhas = b.itens.map(i => {
@@ -603,7 +714,7 @@ const Lanc = {
   /** Dar baixa: pergunta a data do pagamento (dia em que o dinheiro saiu/entrou) e a forma usada. */
   baixa(item) {
     const pagar = item.tipo === 'saida';
-    UI.modal(pagar ? 'Pagar conta' : 'Receber', baixaHtml(item, today()), (box, close) => {
+    UI.modal(pagar ? 'Registrar pagamento' : 'Registrar recebimento', baixaHtml(item, today()), (box, close) => {
       box.addEventListener('click', e => {
         const b = e.target.closest('[data-confirm]'); if (!b) return;
         UI.busy(b, async () => {

@@ -31,7 +31,7 @@ function barChartSvg(serie, W, opts) {
 /** Radar de contas em aberto (a pagar / a receber), de todos os meses, com vencimento e botão de baixa. */
 const Radar = { tipo: 'saida' };
 function radarHtml(d, hoje) {
-  const pagar = Radar.tipo === 'saida', b = pagar ? d.contasPagar : d.contasReceber, acao = pagar ? 'Pagar' : 'Receber';
+  const pagar = Radar.tipo === 'saida', b = pagar ? d.contasPagar : d.contasReceber, acao = 'Dar baixa';                       // termo de mercado: dar baixa no título (a pagar ou a receber)
   const resumo = (b.vencidas.qtd ? `<span class="neg">${b.vencidas.qtd} vencida${b.vencidas.qtd > 1 ? 's' : ''} · ${brl(b.vencidas.total)}</span>` : '<span class="muted">Nenhuma vencida</span>')
     + `<span>Próximos 7 dias · ${brl(b.proximos7.total)}</span>`;
   const linhas = b.itens.map(i => {

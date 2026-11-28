@@ -18,7 +18,7 @@ function igualSeguro_(a, b) {
 
 function authStatus_() {
   const cfg = settingsGet_();
-  return { required: !!authPin_(), brand: { empresa: cfg.empresa, logo: cfg.logo, primary: cfg.primary } };
+  return { required: !!authPin_(), brand: { empresa: cfg.empresa, logo: cfg.logo, primary: cfg.primary }, versao: APP_VERSAO_, data: APP_DATA_ };
 }
 
 /** Lança erro se houver PIN configurado e o informado estiver errado; bloqueia após várias falhas. */

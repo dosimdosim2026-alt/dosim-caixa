@@ -30,6 +30,13 @@ describe('PIN de acesso (necessário quando o app é público, como na PWA)', ()
     assert.doesNotThrow(() => loadBackend({ props: { APP_PIN: '1234' } }).call('core.bootstrap', {}, '1234'));
   });
 
+  test('auth.status informa a versão e a data do servidor (rota pública, mesmo com PIN)', () => {
+    const b = loadBackend({ props: { APP_PIN: '1234' } });
+    const st = b.call('auth.status');
+    assert.match(st.versao, /^\d+\.\d+\.\d+$/); assert.match(st.data, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(st.versao, b.run('APP_VERSAO_'));
+  });
+
   test('auth.check valida o PIN', () => {
     const b = loadBackend({ props: { APP_PIN: '1234' } });
     assert.deepEqual(b.call('auth.check', {}, '1234'), { ok: true });

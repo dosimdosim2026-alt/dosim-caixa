@@ -95,7 +95,8 @@ input[type=color]{padding:3px;cursor:pointer}input[type=range]{padding:0;height:
 .menu button:hover{background:var(--surface-2)}
 
 /* Listas */
-.mbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;padding:6px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);text-transform:capitalize;font-weight:700}
+.mbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;padding:6px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-weight:700}
+.mbar span::first-letter{text-transform:uppercase}
 .list{display:flex;flex-direction:column;gap:8px}
 .item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;transition:border-color .15s}
 .item:hover{border-color:var(--primary)}
@@ -137,6 +138,11 @@ svg.chart text.v{font-size:11px;font-weight:600}svg.chart text.v.in{fill:var(--i
 .toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,16px);background:var(--text);color:var(--bg);padding:11px 18px;border-radius:99px;font-weight:600;z-index:99;opacity:0;transition:.3s;max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}.toast.err{background:var(--danger);color:#fff}
 
+/* Sobre / versão */
+.chip.ok{background:color-mix(in srgb,var(--in) 18%,transparent);color:var(--in)}.chip.bad{background:color-mix(in srgb,var(--danger) 18%,transparent);color:var(--danger)}
+.ver{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0 0 14px;font-size:14px}.ver dt{color:var(--muted)}.ver dd{margin:0;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.aviso-versao{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#F59E0B 16%,transparent);color:#92400E;font-size:13.5px;margin-bottom:12px}
+.credito{margin-top:16px;padding-top:14px;border-top:1px solid var(--border);text-align:center;font-size:13px;color:var(--muted)}
 /* Tela de PIN */
 .lock{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px;background:linear-gradient(160deg,var(--primary),color-mix(in srgb,var(--primary) 55%,#000))}
 .lock-card{width:100%;max-width:340px;display:flex;flex-direction:column;gap:14px;align-items:stretch;text-align:center;padding:28px 22px;background:var(--surface);border-radius:calc(var(--radius) + 8px);box-shadow:var(--shadow)}

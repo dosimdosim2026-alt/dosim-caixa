@@ -56,12 +56,16 @@ describe('Painel — cartão de contas a pagar / a receber', () => {
   test('lista a conta com vencimento destacado, valor e botão Pagar', () => {
     const h = html(dados([item()]));
     assert.match(h, /Contas a pagar/); assert.match(h, /due late">Venceu há 2 dias/); assert.match(h, /Imobiliária/);
-    assert.match(h, /data-baixa="i1">Pagar</); assert.match(h, /data-edit="i1"/);
+    assert.match(h, /data-baixa="i1">Dar baixa</); assert.match(h, /data-edit="i1"/);
+  });
+  test('o botão usa o termo de mercado "Dar baixa" nas duas abas (nunca "Pagar"/"Receber" soltos)', () => {
+    assert.match(html(dados([item()])), />Dar baixa</); assert.match(html(dados([], [item({ id: 'r1' })]), 'entrada'), />Dar baixa</);
+    assert.ok(!/data-baixa="[^"]*">(Pagar|Receber)</.test(html(dados([item()]))));
   });
   test('mostra a numeração da parcela', () => assert.match(html(dados([item({ parcela: 2, parcelas: 12 })])), /<i class="chip">2\/12<\/i>/));
   test('na aba "a receber" o botão é Receber e o título muda', () => {
     const h = html(dados([], [item({ id: 'r1' })]), 'entrada');
-    assert.match(h, /Contas a receber/); assert.match(h, /data-baixa="r1">Receber</);
+    assert.match(h, /Contas a receber/); assert.match(h, /data-baixa="r1">Dar baixa</);
   });
   test('texto vindo do usuário é escapado (sem HTML injetado)', () => {
     const h = html(dados([item({ descricao: '<img src=x onerror=alert(1)>', contato: '<b>x</b>' })]));

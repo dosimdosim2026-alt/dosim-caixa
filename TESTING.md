@@ -32,5 +32,9 @@ node tests/run.js lancamentos   # só arquivos cujo caminho contém "lancamentos
 5. Coluna nova numa aba → **só no fim** do `SCHEMAS`; depois atualize `tests/fixtures/schema-baseline.json` (o teste `schema.test.js` impede renomear/reordenar/remover colunas já em uso).
 6. Mudou algo da PWA → aumente `VERSION` em `pwa/sw.js` **e** `version` em `package.json` (um teste exige que sejam iguais) e acrescente a versão no `CHANGELOG.md`.
 
+## Ao lançar uma versão
+Aumente a versão em **quatro** lugares (um teste confere que são iguais): `package.json`, `apps-script/Version.gs`, `apps-script/js_sobre.html` (`APP_INFO`) e `pwa/sw.js`; some a data e a entrada no `CHANGELOG.md`. Se a tela passar a exigir algo novo do servidor, aumente também `minServidor` em `js_sobre.html`.
+Em `tests/scripts/` ficam os testes do verificador do servidor (rodam contra o backend real).
+
 ## Limites conhecidos (e próximo passo)
 Não há navegador nos testes: layout, cores e toque no celular continuam sendo verificados à mão (roteiro no `README.md`). Para testar telas de verdade, o caminho natural é adicionar `jsdom` (ou Playwright) como dependência de desenvolvimento e escrever testes em `tests/ui/`.
