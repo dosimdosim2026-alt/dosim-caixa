@@ -67,3 +67,24 @@ describe('Lançamentos — total filtrado e subtotal por dia', () => {
     const src = lê('js_lancamentos.html'); assert.match(src, /Total filtrado/); assert.match(src, /class="dia"/); assert.match(src, /lancTotais\(rows\)/); assert.match(src, /lancGrupos\(rows\)/);
   });
 });
+
+describe('Filtro Entregas: só o valor da taxa', () => {
+  const J = c => JSON.parse(app.eval(`JSON.stringify(${c})`));
+  const lin = [
+    { id: 'a', tipo: 'entrada', valor: 100, taxa: 8.5, data: '2026-11-10', status: 'pago', descricao: 'Bolo' },
+    { id: 'b', tipo: 'entrada', valor: 50, taxa: 0, data: '2026-11-10', status: 'pago', descricao: 'Pão' },
+    { id: 't', tipo: 'entrada', valor: 6, taxa: 0, venda_id: 'zz', data: '2026-11-11', status: 'pago', descricao: 'Taxa de entrega' },
+  ];
+  test('venda com taxa vira linha com o valor da entrega; sem taxa sai; taxa órfã permanece', () => {
+    const r = J(`lancSoEntregas(${JSON.stringify(lin)})`);
+    assert.deepEqual(r.map(x => x.id), ['a', 't']); assert.equal(r[0].valor, 8.5); assert.equal(r[0].taxa, 0); assert.equal(r[1].valor, 6);
+  });
+  test('totais refletem só as entregas e a lista original não é alterada', () => {
+    const r = J(`lancTotais(lancSoEntregas(${JSON.stringify(lin)}))`); assert.equal(r.entradas, 14.5);
+    assert.equal(J(`(() => { const x = ${JSON.stringify(lin)}; lancSoEntregas(x); return x[0].valor; })()`), 100);
+  });
+  test('a tela usa o helper só no filtro e abre o lançamento original', () => {
+    const src = lê('js_lancamentos.html');
+    assert.match(src, /Lanc\.soEntregas \? lancSoEntregas\(rows\)/); assert.match(src, /Lanc\.form\(rows\.find/);
+  });
+});

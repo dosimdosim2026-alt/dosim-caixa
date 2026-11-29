@@ -50,9 +50,9 @@ describe('REG-004 — gráfico dos 6 meses estourava a tela do celular (rolagem 
     const f = loadFront(['js_core.html', 'js_dashboard.html']);
     const serie = [1, 2, 3, 4, 5, 6].map(i => ({ mes: `2026-0${i}`, entradas: i * 15000.5, saidas: i * 7000.25 }));
     for (const W of [252, 320, 360, 390, 430]) {
-      const s = f.eval(`barChartSvg(${JSON.stringify(serie)}, ${W})`);
+      const s = f.eval(`lineChartSvg(${JSON.stringify(serie)}, ${W})`);
       assert.match(s, new RegExp(`<svg [^>]*width="${W}"`));                       // o SVG tem exatamente a largura do cartão
-      for (const m of s.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"/g)) assert.ok(+m[1] + +m[2] <= W, `coluna fora da tela em ${W}px`);
+      for (const m of s.matchAll(/<circle cx="([\d.]+)" cy="[\d.]+" r="([\d.]+)"/g)) assert.ok(+m[1] + +m[2] <= W, `ponto fora da tela em ${W}px`);
     }
   });
 });
@@ -243,5 +243,12 @@ describe('REG-022 — a splash sumia antes da primeira tela carregar e deixava a
   const core = () => fs.readFileSync(path.join(ROOT_, 'apps-script', 'js_core.html'), 'utf8');
   test('App.start espera a primeira tela terminar (await this.go) e só então esconde a splash', () => {
     assert.match(core(), /await this\.go\(this\.mods\[0\]\.id\);\s*Splash\.hide\(\)/);
+  });
+});
+
+describe('REG-023 — celular: arrastar a tela espremia o cabeçalho/barra inferior (rolagem do documento)', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'apps-script', 'css.html'), 'utf8');
+  test('no celular só o #view rola; o documento fica travado', () => {
+    assert.match(css, /layout-celular[\s\S]*html,body\{[^}]*overflow:hidden/); assert.match(css, /main#view\{[^}]*overflow-y:auto/);
   });
 });

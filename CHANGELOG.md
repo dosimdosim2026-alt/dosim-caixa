@@ -3,6 +3,18 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.9.0] - 2026-11-29
+
+### Novidades
+- **Painel — gráfico em linhas:** entradas (verde) e saídas (vermelho) viram linhas com um ponto por período. Os valores ficam **na horizontal, centralizados no ponto**: o maior do período fica acima e o menor abaixo, então nenhum valor fica escondido atrás de outro e o "R$" não é mais cortado. Em telas estreitas o formato encurta sozinho (sem centavos; depois "R$ 21,2k") para não encostar nos vizinhos. No modo Ano os valores seguem na tabela.
+- **Lançamentos — filtro Entregas só com a taxa:** cartão, "Total de entregas" e subtotal por dia mostram **apenas o valor cobrado de entrega** (não mais venda + taxa). Ao tocar, abre a venda original para editar.
+- **Salvar com feedback de verdade:** o botão mostra um **spinner + "Salvando…"** (ou "Excluindo…"), a tela de edição fica travada contra toque duplo e, ao terminar, aparece o aviso de sucesso.
+
+### Correções
+- **REG-023 — celular: arrastar espremia o cabeçalho e a barra inferior.** Agora o documento não rola: cabeçalho e barra inferior ficam parados e só a área de conteúdo rola (sem "efeito elástico" que colava o conteúdo na margem). Trocar de aba volta ao topo.
+- Só a tela mudou: servidor segue compatível com o 1.7.0 (`minServidor`), mas publique o Apps Script também para a versão ficar igual nos dois lados.
+- Testes: `tests/frontend/chart.test.js`, `tests/frontend/fechamento.test.js`, `tests/frontend/lancamentos-ui.test.js`, `tests/static/mobile-scroll-busy.test.js`.
+
 ## [1.8.0] - 2026-11-29
 
 ### Novidades

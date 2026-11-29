@@ -140,7 +140,21 @@ const UI = {
         if (e.target.closest('[data-n]')) { res(false); close(); } }; },
       () => res(null)));
   },
-  async busy(btn, fn) { btn.disabled = true; try { return await fn(); } catch (e) { UI.toast(e.message, true); } finally { btn.disabled = false; } }
+  /** Executa fn com feedback: spinner + "Salvando…" (ou "Excluindo…"), trava a folha e ignora toque duplo. */
+  async busy(btn, fn, texto) {
+    if (btn.classList.contains('loading')) return;
+    const ov = btn.closest('.ov'), html = btn.innerHTML, sm = btn.classList.contains('sm');
+    const label = texto || (btn.classList.contains('danger') || /exclu/i.test(btn.textContent) ? 'Excluindo…' : 'Salvando…');
+    btn.style.minWidth = btn.offsetWidth + 'px';
+    btn.disabled = true; btn.classList.add('loading'); btn.setAttribute('aria-busy', 'true');
+    btn.innerHTML = sm ? '<span class="spin" aria-hidden="true"></span>' : `<span class="spin" aria-hidden="true"></span><span>${label}</span>`;
+    if (ov) ov.classList.add('saving');
+    try { return await fn(); } catch (e) { UI.toast(e.message, true); }
+    finally {
+      if (ov) ov.classList.remove('saving');
+      if (btn.isConnected) { btn.innerHTML = html; btn.style.minWidth = ''; btn.classList.remove('loading'); btn.removeAttribute('aria-busy'); btn.disabled = false; }
+    }
+  }
 };
 
 /** Botões segmentados: <div class="seg" data-f="campo"><button data-v="valor">…</button></div> */
@@ -247,7 +261,7 @@ const App = {
     Theme.apply(Store.config); // descarta prévias de tema não salvas
     $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.id === id || (!!n.dataset.group && n.dataset.group === this.cur.group)));
     const old = $('#view'), v = old.cloneNode(false); old.replaceWith(v); // elemento novo = sem listeners antigos
-    v.classList.add('busy'); scrollTo(0, 0);
+    v.classList.add('busy'); scrollTo(0, 0); v.scrollTop = 0;
     if (this.cur.group) v.append(h(`<div class="seg subnav">${this.mods.filter(m => m.group === this.cur.group).map(m =>
       `<button data-go="${m.id}" class="${m.id === id ? 'on' : ''}">${esc(m.label)}</button>`).join('')}</div>`));
     try { await this.cur.render(v); }

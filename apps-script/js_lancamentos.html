@@ -19,6 +19,10 @@ function lancTotais(rows) {
   rows.forEach(r => { const c = Math.round((Number(r.valor) + Number(r.taxa || 0)) * 100); if (r.tipo === 'entrada') e += c; else s += c; });
   return { entradas: e / 100, saidas: s / 100, saldo: (e - s) / 100, n: rows.length };
 }
+/** Filtro Entregas: mostra só o que foi cobrado de entrega (a venda vira a linha da taxa). Não altera as linhas originais. */
+function lancSoEntregas(rows) {
+  return rows.filter(temEntrega).map(r => Number(r.taxa) > 0 ? { ...r, valor: Number(r.taxa), taxa: 0, _soEntrega: true } : r);
+}
 /** Agrupa por dia de caixa (pago = dia do pagamento; em aberto = vencimento), mantendo a ordem da lista, com subtotal do dia. */
 function lancGrupos(rows) {
   const out = [], idx = {};
@@ -281,14 +285,14 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
       const taxa = Number(l.taxa) > 0, total = Number(l.valor) + Number(l.taxa || 0);
       return `
       <button class="item" data-id="${l.id}"><span class="dot" style="--c:${esc(c.cor)}">${ico(e ? 'up' : 'down')}</span>
-        <span class="grow"><b>${esc(l.descricao || c.nome)}${l.parcelas ? ` <i class="chip">${l.parcela}/${l.parcelas}</i>` : ''}</b><small>${partes}${l.status === 'pendente' ? ` <i class="chip warn">${rotSituacao(l.tipo).aberto}</i>` : ''}</small>${taxa ? `<small class="entrega">inclui entrega ${brl(l.taxa)}</small>` : ''}</span>
+        <span class="grow"><b>${esc(l.descricao || c.nome)}${l.parcelas ? ` <i class="chip">${l.parcela}/${l.parcelas}</i>` : ''}</b><small>${partes}${l.status === 'pendente' ? ` <i class="chip warn">${rotSituacao(l.tipo).aberto}</i>` : ''}</small>${taxa ? `<small class="entrega">inclui entrega ${brl(l.taxa)}</small>` : l._soEntrega ? '<small class="entrega">Taxa de entrega</small>' : ''}</span>
         <b class="${e ? 'pos' : 'neg'}">${e ? '+' : '−'}${brl(total)}</b></button>`; };
     const sinal = n => (n > 0 ? '+' : n < 0 ? '−' : '') + brl(Math.abs(n));
     const pinta = () => {
-      const t = lancTotais(rows), so = Lanc.tipo;
-      totalBox.hidden = !rows.length;
-      totalBox.innerHTML = `<small>Total filtrado · ${t.n} lançamento${t.n === 1 ? '' : 's'}</small><div class="tot-row">${so !== 'saida' ? `<span>Entradas<b class="pos">${brl(t.entradas)}</b></span>` : ''}${so !== 'entrada' ? `<span>Saídas<b class="neg">${brl(t.saidas)}</b></span>` : ''}${so === '' ? `<span>Saldo<b class="${t.saldo < 0 ? 'neg' : 'pos'}">${sinal(t.saldo)}</b></span>` : ''}</div>`;
-      list.innerHTML = rows.length ? lancGrupos(rows).map(g => `<div class="dia"><span>${diaCurto(g.data)}</span><b class="${g.totais.saldo < 0 ? 'neg' : 'pos'}">${so === 'entrada' ? brl(g.totais.entradas) : so === 'saida' ? brl(g.totais.saidas) : sinal(g.totais.saldo)}</b></div>` + g.itens.map(itemHtml).join('')).join('')
+      const vis = Lanc.soEntregas ? lancSoEntregas(rows) : rows, t = lancTotais(vis), so = Lanc.tipo;
+      totalBox.hidden = !vis.length;
+      totalBox.innerHTML = `<small>${Lanc.soEntregas ? "Total de entregas" : "Total filtrado"} · ${t.n} lançamento${t.n === 1 ? '' : 's'}</small><div class="tot-row">${so !== 'saida' ? `<span>Entradas<b class="pos">${brl(t.entradas)}</b></span>` : ''}${so !== 'entrada' ? `<span>Saídas<b class="neg">${brl(t.saidas)}</b></span>` : ''}${so === '' ? `<span>Saldo<b class="${t.saldo < 0 ? 'neg' : 'pos'}">${sinal(t.saldo)}</b></span>` : ''}</div>`;
+      list.innerHTML = vis.length ? lancGrupos(vis).map(g => `<div class="dia"><span>${diaCurto(g.data)}</span><b class="${g.totais.saldo < 0 ? 'neg' : 'pos'}">${so === 'entrada' ? brl(g.totais.entradas) : so === 'saida' ? brl(g.totais.saidas) : sinal(g.totais.saldo)}</b></div>` + g.itens.map(itemHtml).join('')).join('')
       : `<div class="empty">${Lanc.busca || Lanc.soEntregas ? 'Nada encontrado com esse filtro.' : soPend ? 'Nenhuma conta em aberto.' : 'Nenhum lançamento neste período.<br>Toque em + para registrar o primeiro.'}</div>`; };
     v.append(totalBox);
     pinta();

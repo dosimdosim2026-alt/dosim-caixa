@@ -48,22 +48,22 @@ describe('Janela de baixa (data do pagamento e forma)', () => {
 describe('Gráfico — modos dia, mês e ano', () => {
   const dias = Array.from({ length: 7 }, (_, i) => ({ mes: `2026-11-${String(14 + i).padStart(2, '0')}`, entradas: 100 * (i + 1), saidas: 40 * (i + 1) }));
   const ano = Array.from({ length: 12 }, (_, i) => ({ mes: `2026-${String(i + 1).padStart(2, '0')}`, entradas: 5000 + i * 1111.11, saidas: 3000 + i * 777.77 }));
-  const svg = (serie, W, opts) => f.eval(`barChartSvg(${JSON.stringify(serie)}, ${W}, ${JSON.stringify(opts || null)})`);
+  const svg = (serie, W, opts) => f.eval(`lineChartSvg(${JSON.stringify(serie)}, ${W}, ${JSON.stringify(opts || null)})`);
 
-  test('dia: 7 colunas duplas e rótulos dd/mm', () => {
+  test('dia: 7 pontos por série e rótulos dd/mm', () => {
     const s = svg(dias, 360);
-    assert.equal((s.match(/<rect/g) || []).length, 14);
+    assert.equal((s.match(/<circle/g) || []).length, 14);
     assert.deepEqual([...s.matchAll(/text-anchor="middle"[^>]*>([\d/]+)<\/text>/g)].map(m => m[1]), ['14/11', '15/11', '16/11', '17/11', '18/11', '19/11', '20/11']);
   });
-  test('ano: 12 meses, sem valores no topo (eles vão na tabela)', () => {
+  test('ano: 12 meses, sem valores sobre os pontos (eles vão na tabela)', () => {
     const s = svg(ano, 360, { valores: false });
-    assert.equal((s.match(/<rect/g) || []).length, 24); assert.ok(!/<text class="v/.test(s));
-    assert.deepEqual([...s.matchAll(/text-anchor="middle"[^>]*>(\w+)<\/text>/g)].map(m => m[1]).slice(0, 3), ['jan', 'fev', 'mar']);
+    assert.equal((s.match(/<circle/g) || []).length, 24); assert.ok(!/<text class="v/.test(s));
+    assert.deepEqual([...s.matchAll(/text-anchor="middle"[^>]*>([a-z]{3})<\/text>/g)].map(m => m[1]).slice(0, 3), ['jan', 'fev', 'mar']);
   });
-  test('padrão continua com os valores na diagonal', () => assert.match(svg(dias, 360), /<text class="v in"/));
+  test('padrão continua com os valores sobre os pontos', () => assert.match(svg(dias, 360), /<text class="v in"/));
   for (const W of [252, 300, 360, 430, 600, 800])
     test(`ano e dia cabem em ${W}px (nada passa da largura)`, () => {
-      for (const s of [svg(ano, W, { valores: false }), svg(dias, W)]) for (const m of s.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"/g)) assert.ok(+m[1] + +m[2] <= W, `coluna fora em ${W}px`);
+      for (const s of [svg(ano, W, { valores: false }), svg(dias, W)]) for (const m of s.matchAll(/<circle cx="([\d.]+)" cy="[\d.]+" r="([\d.]+)"/g)) assert.ok(+m[1] + +m[2] <= W && +m[1] - +m[2] >= 0, `ponto fora em ${W}px`);
     });
   test('sem valores o gráfico é mais baixo (sem a folga dos rótulos)', () => {
     const h = s => +s.match(/<svg [^>]*height="([\d.]+)"/)[1];

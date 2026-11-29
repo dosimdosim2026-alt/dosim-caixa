@@ -1,31 +1,39 @@
 <script>
 const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 
-/** Gráfico de colunas (entradas x saídas) na largura real W: cabe no celular, sem rolagem horizontal.
- *  Valor em reais no topo de cada coluna, na diagonal. Celular (<460px): sem centavos. */
-function barChartSvg(serie, W, opts) {
+/** Gráfico em linhas (entradas x saídas) na largura real W: cabe no celular, sem rolagem horizontal.
+ *  Valores em reais na horizontal, centralizados em cada ponto: o maior do período fica acima do ponto e o menor abaixo,
+ *  então nenhum valor fica escondido atrás de outro. Se não couber, o formato encurta (sem centavos, depois "mil"/"M"). */
+function lineChartSvg(serie, W, opts) {
   const comValores = !(opts && opts.valores === false);                       // false: ano (os valores vão na tabela)
   const rotulo = s => (s.mes.length > 7 ? s.mes.slice(8) + '/' + s.mes.slice(5, 7) : MESES[+s.mes.slice(5) - 1]);
   const max = Math.max(1, ...serie.flatMap(s => [s.entradas, s.saidas]));
-  const narrow = W < 460, fs = W < 300 ? 9 : narrow ? 10 : 11;
-  const fmt = narrow ? n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }) : brl;
-  // Folga calculada pelo maior rótulo (diagonal a 45°): cabe de R$ 9,99 a milhões, sem cortar no topo nem na direita
-  const maior = Math.max(...serie.flatMap(s => [fmt(s.entradas), fmt(s.saidas)]).map(t => t.length));
-  const proj = comValores ? Math.ceil(maior * fs * 0.62 * Math.SQRT1_2) : 0;
-  const padL = 4, padR = comValores ? Math.max(narrow ? 42 : 58, proj + 4) : 6, top = comValores ? Math.max(narrow ? 56 : 64, proj + 12) : 14, ALT = 120, base = top + ALT, H = base + 26;
-  const gw = (W - padL - padR) / serie.length, bw = Math.min(26, gw * 0.3), gap = Math.max(3, gw * 0.06);
-  const col = (x, val, cls) => {
-    if (!val) return '';
-    const hh = Math.max(2, val / max * ALT), y = base - hh;
-    return `<rect x="${x}" y="${y}" width="${bw}" height="${hh}" rx="${Math.min(6, bw / 3)}" fill="var(--${cls})"/>${comValores ? `
-      <text class="v ${cls}" style="font-size:${fs}px" transform="translate(${x + bw / 2} ${y - 5}) rotate(-45)">${fmt(val)}</text>` : ''}`;
-  };
-  return `<svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas dos últimos 6 meses"><line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--border)"/>` +
-    serie.map((s, i) => {
-      const x = padL + i * gw + (gw - (2 * bw + gap)) / 2;
-      return col(x, s.entradas, 'in') + col(x + bw + gap, s.saidas, 'out') +
-        `<text x="${x + bw + gap / 2}" y="${base + 17}" text-anchor="middle" style="font-size:${fs}px">${rotulo(s)}</text>`;
-    }).join('') + '</svg>';
+  const n = serie.length, fs = W < 300 ? 9 : W < 460 ? 10 : 11, ALT = 120;
+  const semCent = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+  const curto = v => v >= 1e6 ? 'R$\u00a0' + (v / 1e6).toFixed(1).replace('.', ',') + 'M'
+    : v >= 1000 ? 'R$\u00a0' + (v / 1000).toFixed(v >= 1e5 ? 0 : 1).replace('.', ',') + 'k' : semCent(v);
+  const largura = f => Math.max(...serie.flatMap(s => [f(s.entradas), f(s.saidas)]).map(t => t.length)) * fs * 0.62;
+  let fmt = brl, pad = 10;
+  if (comValores) {
+    const cabe = f => { const w = largura(f), p = Math.ceil(w / 2) + 2; return n < 2 || (W - 2 * p) / (n - 1) >= w + 3; };
+    fmt = [W >= 460 ? brl : null, semCent, curto].filter(Boolean).find(cabe) || curto;
+    pad = Math.ceil(largura(fmt) / 2) + 2;
+  }
+  const top = comValores ? fs + 12 : 14, base = top + ALT, gapV = comValores ? fs + 8 : 0;
+  const axisY = base + (comValores ? gapV + fs + 6 : 17), H = axisY + 9;
+  const X = i => (n < 2 ? W / 2 : pad + i * (W - 2 * pad) / (n - 1));
+  const Y = v => v ? base - Math.max(2, v / max * ALT) : base;
+  const linha = (k, cls) => `<polyline points="${serie.map((s, i) => `${X(i)},${Y(s[k])}`).join(' ')}" fill="none" stroke="var(--${cls})" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const ponto = (i, v, cls) => `<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="var(--bg)" stroke="var(--${cls})" stroke-width="2.5"/>`;
+  const valor = (i, v, cls, acima) => v ? `<text class="v ${cls}" x="${X(i)}" y="${acima ? Y(v) - 8 : Y(v) + fs + 6}" text-anchor="middle" style="font-size:${fs}px">${fmt(v)}</text>` : '';
+  let pts = '', vals = '';
+  serie.forEach((s, i) => {
+    pts += ponto(i, s.entradas, 'in') + ponto(i, s.saidas, 'out');
+    if (comValores) { const entAcima = s.entradas >= s.saidas; vals += valor(i, s.entradas, 'in', entAcima) + valor(i, s.saidas, 'out', !entAcima); }
+  });
+  const eixo = serie.map((s, i) => `<text x="${X(i)}" y="${axisY}" text-anchor="middle" style="font-size:${fs}px">${rotulo(s)}</text>`).join('');
+  return `<svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas por período"><line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--border)"/>` +
+    linha('entradas', 'in') + linha('saidas', 'out') + pts + vals + eixo + '</svg>';
 }
 
 /** Radar de contas em aberto (a pagar / a receber), de todos os meses, com vencimento e botão de baixa. */
@@ -78,7 +86,7 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
 
     const d = await API.call('dashboard.summary', { periodo: p, ref, hoje });
     const de = { dia: 'do dia', mes: 'do mês', ano: 'do ano' }[p], titulo = { dia: 'Últimos 7 dias', mes: 'Últimos 6 meses', ano: `Mês a mês em ${ref}` }[p];
-    const draw = wrap => { const W = Math.floor(wrap.clientWidth); if (W >= 120) wrap.innerHTML = barChartSvg(d.serie, W, { valores: p !== 'ano' }); };
+    const draw = wrap => { const W = Math.floor(wrap.clientWidth); if (W >= 120) wrap.innerHTML = lineChartSvg(d.serie, W, { valores: p !== 'ano' }); };
     const maxCat = Math.max(1, ...d.porCategoria.map(c => c.total));
     const cats = d.porCategoria.length ? d.porCategoria.map(c =>
       `<div class="cat-row"><span class="nm">${esc(c.nome)}</span><span>${brl(c.total)}</span></div>

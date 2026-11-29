@@ -130,7 +130,7 @@ input[type=color]{padding:3px;cursor:pointer}input[type=range]{padding:0;height:
 .busy::after{content:'Carregando…';display:block;text-align:center;color:var(--muted);padding:40px 16px}
 .empty,.load{text-align:center;color:var(--muted);padding:40px 16px}
 svg.chart text{fill:var(--muted);font-size:11px;font-family:var(--font)}
-svg.chart text.v{font-size:11px;font-weight:600}svg.chart text.v.in{fill:var(--in)}svg.chart text.v.out{fill:var(--out)}
+svg.chart text.v{font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}svg.chart text.v.in{fill:var(--in)}svg.chart text.v.out{fill:var(--out)}
 .chart-wrap{width:100%;min-width:0}.chart-wrap svg{display:block}
 
 .chk{flex-direction:row;align-items:center;gap:10px;color:var(--text);font-size:15px;font-weight:500;margin:0 0 14px;cursor:pointer}
@@ -174,7 +174,7 @@ svg.chart text.v{font-size:11px;font-weight:600}svg.chart text.v.in{fill:var(--i
 /* Modal / bottom sheet */
 .ov{position:fixed;inset:0;z-index:50;background:rgba(8,12,22,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .2s}
 .ov.show{opacity:1}
-.sheet{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:var(--surface);border-radius:24px 24px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));transform:translateY(32px);transition:transform .25s}
+.sheet{overscroll-behavior:contain;width:100%;max-width:520px;max-height:92vh;overflow:auto;background:var(--surface);border-radius:24px 24px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));transform:translateY(32px);transition:transform .25s}
 .ov.show .sheet{transform:none}
 .sh-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;font-size:18px}
 @media(min-width:900px){.ov{align-items:center}.sheet{border-radius:24px;padding-bottom:20px}}
@@ -201,6 +201,20 @@ svg.chart text.v{font-size:11px;font-weight:600}svg.chart text.v.in{fill:var(--i
 .logo-edit{display:flex;align-items:center;gap:14px;margin-bottom:14px}
 .logo-edit .logo{width:56px;height:56px;border-radius:16px;font-size:22px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.btn.loading,.btn.loading:disabled{opacity:1;cursor:progress}.btn.loading{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.spin{width:16px;height:16px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;display:inline-block;animation:spin .7s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ov.saving{pointer-events:none}.ov.saving .sheet{pointer-events:none}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:1.8s}}
+@media(max-width:899px){/*layout-celular*/
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  .app{height:calc(100vh - env(safe-area-inset-top));height:calc(100dvh - env(safe-area-inset-top));min-height:0;overflow:hidden}
+  .top{position:static;flex:none;background:var(--bg);backdrop-filter:none}
+  main#view{flex:1;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding-bottom:96px}
+  .tabbar{position:static;flex:none}
+  .fab{bottom:calc(84px + env(safe-area-inset-bottom))}
+  :root{--topbar:0px}
+}
 </style>
 </head>
 <body>
@@ -348,7 +362,21 @@ const UI = {
         if (e.target.closest('[data-n]')) { res(false); close(); } }; },
       () => res(null)));
   },
-  async busy(btn, fn) { btn.disabled = true; try { return await fn(); } catch (e) { UI.toast(e.message, true); } finally { btn.disabled = false; } }
+  /** Executa fn com feedback: spinner + "Salvando…" (ou "Excluindo…"), trava a folha e ignora toque duplo. */
+  async busy(btn, fn, texto) {
+    if (btn.classList.contains('loading')) return;
+    const ov = btn.closest('.ov'), html = btn.innerHTML, sm = btn.classList.contains('sm');
+    const label = texto || (btn.classList.contains('danger') || /exclu/i.test(btn.textContent) ? 'Excluindo…' : 'Salvando…');
+    btn.style.minWidth = btn.offsetWidth + 'px';
+    btn.disabled = true; btn.classList.add('loading'); btn.setAttribute('aria-busy', 'true');
+    btn.innerHTML = sm ? '<span class="spin" aria-hidden="true"></span>' : `<span class="spin" aria-hidden="true"></span><span>${label}</span>`;
+    if (ov) ov.classList.add('saving');
+    try { return await fn(); } catch (e) { UI.toast(e.message, true); }
+    finally {
+      if (ov) ov.classList.remove('saving');
+      if (btn.isConnected) { btn.innerHTML = html; btn.style.minWidth = ''; btn.classList.remove('loading'); btn.removeAttribute('aria-busy'); btn.disabled = false; }
+    }
+  }
 };
 
 /** Botões segmentados: <div class="seg" data-f="campo"><button data-v="valor">…</button></div> */
@@ -455,7 +483,7 @@ const App = {
     Theme.apply(Store.config); // descarta prévias de tema não salvas
     $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.id === id || (!!n.dataset.group && n.dataset.group === this.cur.group)));
     const old = $('#view'), v = old.cloneNode(false); old.replaceWith(v); // elemento novo = sem listeners antigos
-    v.classList.add('busy'); scrollTo(0, 0);
+    v.classList.add('busy'); scrollTo(0, 0); v.scrollTop = 0;
     if (this.cur.group) v.append(h(`<div class="seg subnav">${this.mods.filter(m => m.group === this.cur.group).map(m =>
       `<button data-go="${m.id}" class="${m.id === id ? 'on' : ''}">${esc(m.label)}</button>`).join('')}</div>`));
     try { await this.cur.render(v); }
@@ -473,7 +501,7 @@ const App = {
 <script>
 /** Versão desta TELA. Igual à do servidor (Version.gs) e à do package.json: um teste confere.
  *  minServidor = menor versão do servidor com a qual esta tela funciona (aumente quando a tela passar a exigir algo novo). */
-const APP_INFO = { versao: '1.8.0', data: '2026-11-29', minServidor: '1.7.0', desenvolvedor: 'DevDias Tech Solutions' };
+const APP_INFO = { versao: '1.9.0', data: '2026-11-29', minServidor: '1.7.0', desenvolvedor: 'DevDias Tech Solutions' };
 
 /** Compara versões "a.b.c": -1, 0 ou 1. Vazio/indefinido é mais antigo que qualquer versão. */
 function cmpVersao(a, b) {
@@ -624,31 +652,39 @@ const Auth = {
 <script>
 const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 
-/** Gráfico de colunas (entradas x saídas) na largura real W: cabe no celular, sem rolagem horizontal.
- *  Valor em reais no topo de cada coluna, na diagonal. Celular (<460px): sem centavos. */
-function barChartSvg(serie, W, opts) {
+/** Gráfico em linhas (entradas x saídas) na largura real W: cabe no celular, sem rolagem horizontal.
+ *  Valores em reais na horizontal, centralizados em cada ponto: o maior do período fica acima do ponto e o menor abaixo,
+ *  então nenhum valor fica escondido atrás de outro. Se não couber, o formato encurta (sem centavos, depois "mil"/"M"). */
+function lineChartSvg(serie, W, opts) {
   const comValores = !(opts && opts.valores === false);                       // false: ano (os valores vão na tabela)
   const rotulo = s => (s.mes.length > 7 ? s.mes.slice(8) + '/' + s.mes.slice(5, 7) : MESES[+s.mes.slice(5) - 1]);
   const max = Math.max(1, ...serie.flatMap(s => [s.entradas, s.saidas]));
-  const narrow = W < 460, fs = W < 300 ? 9 : narrow ? 10 : 11;
-  const fmt = narrow ? n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }) : brl;
-  // Folga calculada pelo maior rótulo (diagonal a 45°): cabe de R$ 9,99 a milhões, sem cortar no topo nem na direita
-  const maior = Math.max(...serie.flatMap(s => [fmt(s.entradas), fmt(s.saidas)]).map(t => t.length));
-  const proj = comValores ? Math.ceil(maior * fs * 0.62 * Math.SQRT1_2) : 0;
-  const padL = 4, padR = comValores ? Math.max(narrow ? 42 : 58, proj + 4) : 6, top = comValores ? Math.max(narrow ? 56 : 64, proj + 12) : 14, ALT = 120, base = top + ALT, H = base + 26;
-  const gw = (W - padL - padR) / serie.length, bw = Math.min(26, gw * 0.3), gap = Math.max(3, gw * 0.06);
-  const col = (x, val, cls) => {
-    if (!val) return '';
-    const hh = Math.max(2, val / max * ALT), y = base - hh;
-    return `<rect x="${x}" y="${y}" width="${bw}" height="${hh}" rx="${Math.min(6, bw / 3)}" fill="var(--${cls})"/>${comValores ? `
-      <text class="v ${cls}" style="font-size:${fs}px" transform="translate(${x + bw / 2} ${y - 5}) rotate(-45)">${fmt(val)}</text>` : ''}`;
-  };
-  return `<svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas dos últimos 6 meses"><line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--border)"/>` +
-    serie.map((s, i) => {
-      const x = padL + i * gw + (gw - (2 * bw + gap)) / 2;
-      return col(x, s.entradas, 'in') + col(x + bw + gap, s.saidas, 'out') +
-        `<text x="${x + bw + gap / 2}" y="${base + 17}" text-anchor="middle" style="font-size:${fs}px">${rotulo(s)}</text>`;
-    }).join('') + '</svg>';
+  const n = serie.length, fs = W < 300 ? 9 : W < 460 ? 10 : 11, ALT = 120;
+  const semCent = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+  const curto = v => v >= 1e6 ? 'R$\u00a0' + (v / 1e6).toFixed(1).replace('.', ',') + 'M'
+    : v >= 1000 ? 'R$\u00a0' + (v / 1000).toFixed(v >= 1e5 ? 0 : 1).replace('.', ',') + 'k' : semCent(v);
+  const largura = f => Math.max(...serie.flatMap(s => [f(s.entradas), f(s.saidas)]).map(t => t.length)) * fs * 0.62;
+  let fmt = brl, pad = 10;
+  if (comValores) {
+    const cabe = f => { const w = largura(f), p = Math.ceil(w / 2) + 2; return n < 2 || (W - 2 * p) / (n - 1) >= w + 3; };
+    fmt = [W >= 460 ? brl : null, semCent, curto].filter(Boolean).find(cabe) || curto;
+    pad = Math.ceil(largura(fmt) / 2) + 2;
+  }
+  const top = comValores ? fs + 12 : 14, base = top + ALT, gapV = comValores ? fs + 8 : 0;
+  const axisY = base + (comValores ? gapV + fs + 6 : 17), H = axisY + 9;
+  const X = i => (n < 2 ? W / 2 : pad + i * (W - 2 * pad) / (n - 1));
+  const Y = v => v ? base - Math.max(2, v / max * ALT) : base;
+  const linha = (k, cls) => `<polyline points="${serie.map((s, i) => `${X(i)},${Y(s[k])}`).join(' ')}" fill="none" stroke="var(--${cls})" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const ponto = (i, v, cls) => `<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="var(--bg)" stroke="var(--${cls})" stroke-width="2.5"/>`;
+  const valor = (i, v, cls, acima) => v ? `<text class="v ${cls}" x="${X(i)}" y="${acima ? Y(v) - 8 : Y(v) + fs + 6}" text-anchor="middle" style="font-size:${fs}px">${fmt(v)}</text>` : '';
+  let pts = '', vals = '';
+  serie.forEach((s, i) => {
+    pts += ponto(i, s.entradas, 'in') + ponto(i, s.saidas, 'out');
+    if (comValores) { const entAcima = s.entradas >= s.saidas; vals += valor(i, s.entradas, 'in', entAcima) + valor(i, s.saidas, 'out', !entAcima); }
+  });
+  const eixo = serie.map((s, i) => `<text x="${X(i)}" y="${axisY}" text-anchor="middle" style="font-size:${fs}px">${rotulo(s)}</text>`).join('');
+  return `<svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas por período"><line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--border)"/>` +
+    linha('entradas', 'in') + linha('saidas', 'out') + pts + vals + eixo + '</svg>';
 }
 
 /** Radar de contas em aberto (a pagar / a receber), de todos os meses, com vencimento e botão de baixa. */
@@ -701,7 +737,7 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
 
     const d = await API.call('dashboard.summary', { periodo: p, ref, hoje });
     const de = { dia: 'do dia', mes: 'do mês', ano: 'do ano' }[p], titulo = { dia: 'Últimos 7 dias', mes: 'Últimos 6 meses', ano: `Mês a mês em ${ref}` }[p];
-    const draw = wrap => { const W = Math.floor(wrap.clientWidth); if (W >= 120) wrap.innerHTML = barChartSvg(d.serie, W, { valores: p !== 'ano' }); };
+    const draw = wrap => { const W = Math.floor(wrap.clientWidth); if (W >= 120) wrap.innerHTML = lineChartSvg(d.serie, W, { valores: p !== 'ano' }); };
     const maxCat = Math.max(1, ...d.porCategoria.map(c => c.total));
     const cats = d.porCategoria.length ? d.porCategoria.map(c =>
       `<div class="cat-row"><span class="nm">${esc(c.nome)}</span><span>${brl(c.total)}</span></div>
@@ -777,6 +813,10 @@ function lancTotais(rows) {
   let e = 0, s = 0;
   rows.forEach(r => { const c = Math.round((Number(r.valor) + Number(r.taxa || 0)) * 100); if (r.tipo === 'entrada') e += c; else s += c; });
   return { entradas: e / 100, saidas: s / 100, saldo: (e - s) / 100, n: rows.length };
+}
+/** Filtro Entregas: mostra só o que foi cobrado de entrega (a venda vira a linha da taxa). Não altera as linhas originais. */
+function lancSoEntregas(rows) {
+  return rows.filter(temEntrega).map(r => Number(r.taxa) > 0 ? { ...r, valor: Number(r.taxa), taxa: 0, _soEntrega: true } : r);
 }
 /** Agrupa por dia de caixa (pago = dia do pagamento; em aberto = vencimento), mantendo a ordem da lista, com subtotal do dia. */
 function lancGrupos(rows) {
@@ -1040,14 +1080,14 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
       const taxa = Number(l.taxa) > 0, total = Number(l.valor) + Number(l.taxa || 0);
       return `
       <button class="item" data-id="${l.id}"><span class="dot" style="--c:${esc(c.cor)}">${ico(e ? 'up' : 'down')}</span>
-        <span class="grow"><b>${esc(l.descricao || c.nome)}${l.parcelas ? ` <i class="chip">${l.parcela}/${l.parcelas}</i>` : ''}</b><small>${partes}${l.status === 'pendente' ? ` <i class="chip warn">${rotSituacao(l.tipo).aberto}</i>` : ''}</small>${taxa ? `<small class="entrega">inclui entrega ${brl(l.taxa)}</small>` : ''}</span>
+        <span class="grow"><b>${esc(l.descricao || c.nome)}${l.parcelas ? ` <i class="chip">${l.parcela}/${l.parcelas}</i>` : ''}</b><small>${partes}${l.status === 'pendente' ? ` <i class="chip warn">${rotSituacao(l.tipo).aberto}</i>` : ''}</small>${taxa ? `<small class="entrega">inclui entrega ${brl(l.taxa)}</small>` : l._soEntrega ? '<small class="entrega">Taxa de entrega</small>' : ''}</span>
         <b class="${e ? 'pos' : 'neg'}">${e ? '+' : '−'}${brl(total)}</b></button>`; };
     const sinal = n => (n > 0 ? '+' : n < 0 ? '−' : '') + brl(Math.abs(n));
     const pinta = () => {
-      const t = lancTotais(rows), so = Lanc.tipo;
-      totalBox.hidden = !rows.length;
-      totalBox.innerHTML = `<small>Total filtrado · ${t.n} lançamento${t.n === 1 ? '' : 's'}</small><div class="tot-row">${so !== 'saida' ? `<span>Entradas<b class="pos">${brl(t.entradas)}</b></span>` : ''}${so !== 'entrada' ? `<span>Saídas<b class="neg">${brl(t.saidas)}</b></span>` : ''}${so === '' ? `<span>Saldo<b class="${t.saldo < 0 ? 'neg' : 'pos'}">${sinal(t.saldo)}</b></span>` : ''}</div>`;
-      list.innerHTML = rows.length ? lancGrupos(rows).map(g => `<div class="dia"><span>${diaCurto(g.data)}</span><b class="${g.totais.saldo < 0 ? 'neg' : 'pos'}">${so === 'entrada' ? brl(g.totais.entradas) : so === 'saida' ? brl(g.totais.saidas) : sinal(g.totais.saldo)}</b></div>` + g.itens.map(itemHtml).join('')).join('')
+      const vis = Lanc.soEntregas ? lancSoEntregas(rows) : rows, t = lancTotais(vis), so = Lanc.tipo;
+      totalBox.hidden = !vis.length;
+      totalBox.innerHTML = `<small>${Lanc.soEntregas ? "Total de entregas" : "Total filtrado"} · ${t.n} lançamento${t.n === 1 ? '' : 's'}</small><div class="tot-row">${so !== 'saida' ? `<span>Entradas<b class="pos">${brl(t.entradas)}</b></span>` : ''}${so !== 'entrada' ? `<span>Saídas<b class="neg">${brl(t.saidas)}</b></span>` : ''}${so === '' ? `<span>Saldo<b class="${t.saldo < 0 ? 'neg' : 'pos'}">${sinal(t.saldo)}</b></span>` : ''}</div>`;
+      list.innerHTML = vis.length ? lancGrupos(vis).map(g => `<div class="dia"><span>${diaCurto(g.data)}</span><b class="${g.totais.saldo < 0 ? 'neg' : 'pos'}">${so === 'entrada' ? brl(g.totais.entradas) : so === 'saida' ? brl(g.totais.saidas) : sinal(g.totais.saldo)}</b></div>` + g.itens.map(itemHtml).join('')).join('')
       : `<div class="empty">${Lanc.busca || Lanc.soEntregas ? 'Nada encontrado com esse filtro.' : soPend ? 'Nenhuma conta em aberto.' : 'Nenhum lançamento neste período.<br>Toque em + para registrar o primeiro.'}</div>`; };
     v.append(totalBox);
     pinta();
