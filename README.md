@@ -90,7 +90,7 @@ Ele roda os testes, publica o Apps Script, **confere a versão no ar** e só ent
 **Sempre nesta ordem: Apps Script primeiro, PWA depois.** O GitHub Actions bloqueia a PWA se o servidor estiver em outra versão.
 
 ## Como saber o que está no ar
-Toque no ícone **ⓘ** (topo, no celular; "Sobre o app" na barra lateral, no computador): mostra a versão da tela, a versão do servidor, como o app está rodando e os créditos. "Atualizar aplicativo" limpa o cache da PWA.
+Abra **Ajustes › Sobre o aplicativo** (no celular; "Sobre o app" na barra lateral, no computador): mostra a versão da tela, a versão do servidor, como o app está rodando e os créditos. "Atualizar aplicativo" limpa o cache da PWA.
 
 ## Rotina de atualização
 | O que mudou | O que fazer |

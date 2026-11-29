@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>DoSim · Caixa</title>
+  <title>DoSim Gestão</title>
   <meta name="theme-color" content="#9E4563">
-  <meta name="description" content="Fluxo de caixa da DoSim">
+  <meta name="description" content="DoSim Gestão: caixa, contas a pagar e a receber">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
@@ -136,6 +136,25 @@ svg.chart text.v{font-size:11px;font-weight:600}svg.chart text.v.in{fill:var(--i
 .chk{flex-direction:row;align-items:center;gap:10px;color:var(--text);font-size:15px;font-weight:500;margin:0 0 14px;cursor:pointer}
 .chk input{width:20px;height:20px;padding:0;flex:none;accent-color:var(--primary)}
 .head-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.head-row h3{margin:0}
+.splash{position:fixed;inset:0;z-index:2000;background:#FBF5F2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .35s}
+.splash.out{opacity:0;pointer-events:none}
+.sp-logo{width:132px;height:132px;border-radius:50%;overflow:hidden;background:var(--sp);color:#fff;display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:800;box-shadow:0 14px 30px color-mix(in srgb,var(--sp) 35%,transparent)}
+.sp-logo img{width:100%;height:100%;object-fit:cover}
+.sp-name{margin-top:26px;font-size:34px;font-weight:400;letter-spacing:-.02em;color:#4a2233}.sp-name b{font-weight:800;color:var(--sp)}
+.sp-tag{margin-top:8px;font-size:16px;color:#8b6b76}
+.sp-bar{position:absolute;bottom:calc(72px + env(safe-area-inset-bottom));width:min(180px,50vw);height:5px;border-radius:9px;background:color-mix(in srgb,var(--sp) 20%,transparent);overflow:hidden}
+.sp-bar i{display:block;height:100%;width:40%;border-radius:9px;background:var(--sp);animation:spbar 1.1s ease-in-out infinite}
+@keyframes spbar{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.sp-by{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#a58a93}
+@media (prefers-reduced-motion:reduce){.sp-bar i{animation:none;width:60%}.splash{transition:none}}
+.tabs{display:flex;margin:0 0 12px;border-bottom:2px solid var(--border)}
+.tabs button{flex:1;height:42px;border:0;background:none;color:var(--muted);font-weight:600;font-size:15px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
+.tabs button.on{color:var(--primary);border-bottom-color:var(--primary)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.chips button{height:34px;padding:0 14px;border-radius:99px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13.5px;cursor:pointer}
+.chips button.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+.item .pessoa{display:block;font-size:15px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.item .grow .prod{white-space:normal;overflow-wrap:anywhere;font-size:13.5px;color:var(--muted)}
 .seg.mini{margin:0;padding:3px}.seg.mini button{flex:none;height:30px;padding:0 12px;font-size:13px}
 .btn.sm{height:34px;padding:0 12px;font-size:13px;flex:none}
 .due{font-weight:600}.due.late{color:var(--danger)}.due.today,.due.soon{color:#B45309}
@@ -328,9 +347,9 @@ const UI = {
 
 /** Botões segmentados: <div class="seg" data-f="campo"><button data-v="valor">…</button></div> */
 function bindSeg(root, s, cb) {
-  const paint = () => $$('.seg[data-f]', root).forEach(g => $$('button', g).forEach(b => b.classList.toggle('on', String(s[g.dataset.f]) === b.dataset.v)));
+  const paint = () => $$('.seg[data-f], .tabs[data-f], .chips[data-f]', root).forEach(g => $$('button', g).forEach(b => b.classList.toggle('on', String(s[g.dataset.f]) === b.dataset.v)));
   root.addEventListener('click', e => {
-    const b = e.target.closest('.seg[data-f] button'); if (!b) return;
+    const b = e.target.closest('.seg[data-f] button, .tabs[data-f] button, .chips[data-f] button'); if (!b) return;
     const f = b.parentNode.dataset.f, v = b.dataset.v;
     s[f] = v === 'true' ? true : v === 'false' ? false : v; paint(); if (cb) cb(f);
   });
@@ -350,6 +369,27 @@ function monthBar(onChange) {
   return el;
 }
 
+/* ===== Tela de abertura (splash): logo + nome + slogan, com a marca guardada da última abertura ===== */
+const Splash = {
+  KEY: 'cx-brand', t0: Date.now(), MIN: 900,
+  marca() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
+  lembrar(c) { try { localStorage.setItem(this.KEY, JSON.stringify({ empresa: c.empresa || '', slogan: c.slogan || '', logo: c.logo || '', primary: c.primary || '' })); } catch (e) { /* sem armazenamento: abre sem a marca */ } },
+  html(m) {
+    const cor = /^#[0-9a-f]{3,8}$/i.test(m.primary || '') ? m.primary : '#4F46E5', emp = String(m.empresa || '').trim();
+    const logo = m.logo ? `<img src="${esc(m.logo)}" alt="">` : esc(emp.slice(0, 1).toUpperCase());
+    const [a, ...r] = emp.split(' ');
+    return `<div class="splash" id="splash" style="--sp:${cor}" aria-hidden="true">${emp ? `<div class="sp-logo">${logo}</div>
+      <div class="sp-name"><b>${esc(a)}</b>${r.length ? ' ' + esc(r.join(' ')) : ''}</div>${m.slogan ? `<div class="sp-tag">${esc(m.slogan)}</div>` : ''}` : ''}
+      <div class="sp-bar"><i></i></div><div class="sp-by">by DevDias Tech Solutions</div></div>`;
+  },
+  show() { document.body.append(h(this.html(this.marca()))); setTimeout(() => this.hide(), 6000); },   // 6 s: nunca fica presa
+  hide() {
+    const el = document.getElementById('splash'); if (!el || el.dataset.saindo) return; el.dataset.saindo = '1';
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, Math.max(0, this.MIN - (Date.now() - this.t0)));
+  }
+};
+Splash.show();
+
 /* ===== Tema (aplica as configurações de UI) ===== */
 const Theme = {
   apply(c) {
@@ -360,7 +400,7 @@ const Theme = {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     $$('.logo').forEach(l => l.innerHTML = c.logo ? `<img src="${esc(c.logo)}" alt="">` : esc((c.empresa || '?')[0].toUpperCase()));
     $$('.brand-name').forEach(n => n.textContent = c.empresa);
-    document.title = c.empresa + ' · Fluxo de caixa';
+    document.title = c.empresa;
     Theme.setBarColor(c.primary);
   },
   /** PWA instalada: a barra de status do Android acompanha a cor da marca definida em Ajustes. */
@@ -388,7 +428,7 @@ const App = {
     $('#app').innerHTML = `
       <aside class="side"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div>
         <div class="grow-nav">${items}</div><button class="nav" data-info>${ico('info')}<span>Sobre o app</span></button><button class="btn primary" data-new>${ico('plus')} Novo lançamento</button></aside>
-      <header class="top"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div><button class="ib" data-info aria-label="Sobre o aplicativo">${ico('info')}</button></header>
+      <header class="top"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div></header>
       <main id="view"></main><nav class="tabbar">${tabs}</nav>
       <button class="fab" data-new aria-label="Novo lançamento">${ico('plus')}</button>`;
     $('#app').onclick = e => {
@@ -413,21 +453,21 @@ const App = {
     if (this.cur.group) v.append(h(`<div class="seg subnav">${this.mods.filter(m => m.group === this.cur.group).map(m =>
       `<button data-go="${m.id}" class="${m.id === id ? 'on' : ''}">${esc(m.label)}</button>`).join('')}</div>`));
     try { await this.cur.render(v); }
-    catch (e) { v.append(h(`<div class="empty">Não foi possível carregar. ${esc(e.message)}<br><small>Se o erro persistir, toque em ⓘ (Sobre) e confira as versões.</small></div>`)); }
+    catch (e) { v.append(h(`<div class="empty">Não foi possível carregar. ${esc(e.message)}<br><small>Se o erro persistir, abra Ajustes › Sobre o aplicativo e confira as versões.</small></div>`)); }
     v.classList.remove('busy');
   },
   refresh() { return this.cur && this.cur.refreshable === false ? Promise.resolve() : this.go(this.cur.id); }, // refreshable:false = não recarrega (evita perder edições)
   async start() {
     try { await Auth.ensure(); const b = await API.call('core.bootstrap'); Store.config = b.config; Store.categorias = b.categorias; Store.catalogo = b.catalogo; Store.contatos = b.contatos; }
-    catch (e) { $('#app').innerHTML = `<div class="empty" style="margin:auto">Erro ao iniciar: ${esc(e.message)}</div>`; return; }
-    this.shell(); Theme.apply(Store.config); this.go(this.mods[0].id);
+    catch (e) { $('#app').innerHTML = `<div class="empty" style="margin:auto">Erro ao iniciar: ${esc(e.message)}</div>`; Splash.hide(); return; }
+    this.shell(); Theme.apply(Store.config); Splash.lembrar(Store.config); this.go(this.mods[0].id); Splash.hide();
   }
 };
 </script>
 <script>
 /** Versão desta TELA. Igual à do servidor (Version.gs) e à do package.json: um teste confere.
  *  minServidor = menor versão do servidor com a qual esta tela funciona (aumente quando a tela passar a exigir algo novo). */
-const APP_INFO = { versao: '1.4.0', data: '2026-11-23', minServidor: '1.4.0', desenvolvedor: 'DevDias Tech Solutions' };
+const APP_INFO = { versao: '1.6.0', data: '2026-11-28', minServidor: '1.6.0', desenvolvedor: 'DevDias Tech Solutions' };
 
 /** Compara versões "a.b.c": -1, 0 ou 1. Vazio/indefinido é mais antigo que qualquer versão. */
 function cmpVersao(a, b) {
@@ -545,6 +585,7 @@ const Auth = {
   },
 
   prompt(brand) {
+    Splash.hide();
     return new Promise(resolve => {
       if (/^#[0-9a-f]{6}$/i.test(brand.primary || '')) document.documentElement.style.setProperty('--primary', brand.primary);
       const logo = brand.logo ? `<img src="${esc(brand.logo)}" alt="">` : esc(((brand.empresa || '?')[0] || '?').toUpperCase());
@@ -612,8 +653,9 @@ function radarHtml(d, hoje) {
     + `<span>Próximos 7 dias · ${brl(b.proximos7.total)}</span>`;
   const linhas = b.itens.map(i => {
     const info = vencInfo(i.venc, hoje), nome = i.descricao || i.categoria || 'Sem descrição';
-    const meta = [`<span class="due ${info.cls}">${info.texto}</span>`, esc(i.contato || i.categoria || '')].filter(Boolean).join(' · ');
-    return `<div class="item"><span class="grow" data-edit="${i.id}"><b>${esc(nome)}${i.parcelas ? ` <i class="chip">${i.parcela}/${i.parcelas}</i>` : ''}</b><small>${meta}</small></span>
+    const meta = [`<span class="due ${info.cls}">${info.texto}</span>`, i.contato ? '' : esc(i.categoria || '')].filter(Boolean).join(' · ');
+    const pessoa = i.contato ? `<b class="pessoa">${esc(i.contato)}</b>` : '';
+    return `<div class="item"><span class="grow" data-edit="${i.id}">${pessoa}<span class="prod">${esc(nome)}${i.parcelas ? ` <i class="chip">${i.parcela}/${i.parcelas}</i>` : ''}</span><small>${meta}</small></span>
       <b class="${pagar ? 'neg' : 'pos'}">${brl(i.valor)}</b><button class="btn sm" data-baixa="${i.id}">${acao}</button></div>`;
   }).join('');
   return `<div class="head-row"><h3>${pagar ? 'Contas a pagar' : 'Contas a receber'}</h3>
@@ -760,6 +802,8 @@ const Lanc = {
         <label class="chk"><input type="checkbox" id="f-primpaga"> A 1ª parcela já foi paga (entrada)</label>
         <p class="muted" id="f-parc-prev" style="margin:-4px 0 14px;font-size:13px"></p>
       </div>`}
+      ${s.id ? '' : `<label class="chk" id="f-ent-w"><input type="checkbox" id="f-entrega"> Será entregue (cobrar taxa de entrega)</label>
+      <label id="f-entv-w" hidden>Taxa de entrega<input id="f-entv" inputmode="numeric" data-money placeholder="R$ 0,00" autocomplete="off"></label>`}
       <label><span id="f-forma-l"></span><select id="f-forma">${formaOpts}</select></label>
       <div class="seg" id="f-status-w" data-f="status"><button data-v="pago">Realizado</button><button data-v="pendente">Pendente</button></div>
       <div class="row end" style="flex-wrap:wrap">${s.id ? '<button class="btn danger" data-del>Excluir' + (ehParcela ? ' esta parcela' : '') + '</button>' : ''}${ehParcela && s.grupo_id ? '<button class="btn danger" data-delgrp>Excluir parcelas pendentes</button>' : ''}<button class="btn primary" data-save>Salvar lançamento</button></div>`;
@@ -803,6 +847,11 @@ const Lanc = {
         if (el('f-parc-box')) el('f-parc-box').hidden = !on;
         el('f-valor-l').textContent = on ? (ent() ? 'Valor total da venda' : 'Valor total da compra') : 'Valor';
         el('f-status-w').hidden = on;
+        if (el('f-entrega')) {   // taxa de entrega: só em venda (entrada) nova e à vista
+          const ok = ent() && !s.parcelado; el('f-ent-w').hidden = !ok;
+          if (!ok) el('f-entrega').checked = false;
+          el('f-entv-w').hidden = !(ok && el('f-entrega').checked);
+        }
         if (on && s.status !== 'pendente') { s.status = 'pendente'; repaintSeg(); }
         const mostraVenc = on || s.status === 'pendente';
         el('f-venc-w').hidden = !mostraVenc;
@@ -832,6 +881,7 @@ const Lanc = {
       });
       labels(); fillItens(); fillCats(); fillContatos(); parcelas();
 
+      if (el('f-entrega')) el('f-entrega').onchange = () => { parcelas(); if (el('f-entrega').checked) el('f-entv').focus(); };
       if (el('f-parcelado')) {
         el('f-parcelado').onchange = () => { s.parcelado = el('f-parcelado').checked; labels(); fillContatos(); parcelas(); };
         el('f-primpaga').onchange = () => { s.primeira_paga = el('f-primpaga').checked; parcelas(); };
@@ -904,14 +954,17 @@ const Lanc = {
           const venc = !el('f-venc-w').hidden ? el('f-venc').value : (s.vencimento || '');
           if (s.parcelado && !venc) throw new Error('Informe o vencimento da 1ª parcela.');
           const n = s.parcelado ? +el('f-nparc').value : 0;
+          const entrega = el('f-entrega') && el('f-entrega').checked ? parseMoney(el('f-entv').value) : 0;
+          if (el('f-entrega') && el('f-entrega').checked && !(entrega > 0)) throw new Error('Informe o valor da taxa de entrega.');
 
           await API.call('lancamentos.save', { id: s.id, tipo: s.tipo, status: s.status, valor: parseMoney(el('f-valor').value),
             descricao, item_id, salvar_catalogo: salvar, contato_id, contato_nome, salvar_contato: salvarC,
             data: el('f-data').value, vencimento: venc, data_pagamento: !el('f-pgto-w').hidden ? el('f-pgto').value : '', categoria_id: el('f-cat').value, forma: el('f-forma').value,
-            parcelado: !!s.parcelado, parcelas: n, primeira_paga: !!s.primeira_paga });
+            parcelado: !!s.parcelado, parcelas: n, primeira_paga: !!s.primeira_paga, entrega_valor: entrega || '' });
+          if (entrega) Store.categorias = await API.call('categorias.list');   // a categoria "Taxa de entrega" pode ter sido criada agora
           if (salvar) Store.catalogo = await API.call('catalogo.list');
           if (salvarC) Store.contatos = await API.call('contatos.list');
-          close(); UI.toast((s.parcelado ? `${n} parcelas lançadas` : 'Lançamento salvo') + (salvar ? ' · item no catálogo' : '') + (salvarC ? ' · contato salvo' : '')); App.refresh();
+          close(); UI.toast((s.parcelado ? `${n} parcelas lançadas` : 'Lançamento salvo') + (salvar ? ' · item no catálogo' : '') + (salvarC ? ' · contato salvo' : '') + (entrega ? ' · taxa de entrega lançada' : '')); App.refresh();
         });
         if (del && await UI.confirm(ehParcela ? 'Excluir somente esta parcela?' : 'Excluir este lançamento?')) UI.busy(del, async () => {
           await API.call('lancamentos.remove', { id: s.id }); close(); UI.toast(ehParcela ? 'Parcela excluída' : 'Lançamento excluído'); App.refresh();
@@ -929,10 +982,12 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
     const soPend = Lanc.situacao === 'pendente';
     v.append(h(`<div class="head"><div><h1>Lançamentos</h1><small>${soPend ? 'Contas em aberto, do vencimento mais próximo ao mais distante' : 'Entradas e saídas do período'}</small></div></div>`));
     if (!soPend) v.append(monthBar(() => App.refresh()));
-    v.append(h(`<div class="seg" data-f="tipo"><button data-v="">Todos</button><button data-v="entrada">Entradas</button><button data-v="saida">Saídas</button></div>`));
-    v.append(h(`<div class="seg" data-f="situacao"><button data-v="">Todas</button><button data-v="pendente">Pendentes</button><button data-v="pago">Realizadas</button></div>`));
+    // Contagens dos chips: Todas/Realizadas = mês; Pendentes = todas as contas em aberto (é o que a lista mostra)
+    const [doMes, abertas] = await Promise.all([API.call('lancamentos.list', { mes: Store.mes, tipo: Lanc.tipo }), API.call('lancamentos.list', { tipo: Lanc.tipo, status: 'pendente', ordem: 'asc' })]);
+    v.append(h(`<div class="tabs" data-f="tipo"><button data-v="">Tudo</button><button data-v="entrada">Entradas</button><button data-v="saida">Saídas</button></div>`));
+    v.append(h(`<div class="chips" data-f="situacao"><button data-v="">Todas ${doMes.length}</button><button data-v="pendente">Pendentes ${abertas.length}</button><button data-v="pago">Realizadas ${doMes.filter(r => r.status === 'pago').length}</button></div>`));
     bindSeg(v, Lanc, () => App.refresh());
-    const rows = await API.call('lancamentos.list', { mes: soPend ? '' : Store.mes, tipo: Lanc.tipo, status: Lanc.situacao, ordem: soPend ? 'asc' : '' });
+    const rows = soPend ? abertas : Lanc.situacao === 'pago' ? doMes.filter(r => r.status === 'pago') : doMes;
     const hoje = today();
     const list = h('<div class="list"></div>');
     list.innerHTML = rows.length ? rows.map(l => {
@@ -1137,6 +1192,7 @@ App.register({ id: 'config', label: 'Ajustes', icon: 'settings', order: 90, refr
       <div class="grid2" style="grid-template-columns:1fr">
       <div class="card"><h3>Identidade</h3>
         <label>Nome da empresa<input id="s-emp" maxlength="40"></label>
+        <label>Slogan (aparece na tela de abertura)<input id="s-slg" maxlength="60" placeholder="Ex.: Seu negócio doce, organizado"></label>
         <div class="logo-edit"><div class="logo"></div><div style="flex:1">
           <div class="row"><button class="btn" data-up>Enviar logo</button><button class="btn" data-rm>Remover</button></div>
           <input id="s-file" type="file" accept="image/*" hidden></div></div>
@@ -1152,9 +1208,11 @@ App.register({ id: 'config', label: 'Ajustes', icon: 'settings', order: 90, refr
         <small>Cliente (nas entradas) e fornecedor (nas saídas) é obrigatório:</small>
         <div class="seg" data-f="contato_regra" style="margin-top:8px"><button data-v="opcional">Nunca</button><button data-v="pendente">Se pendente</button><button data-v="sempre">Sempre</button></div>
         <small>“Se pendente” exige identificar quem deve ou a quem você deve pagar. Vale também ao editar lançamentos antigos.</small></div>
+      <div class="card"><h3>Sobre</h3>
+        <button class="btn" data-info style="width:100%;justify-content:space-between">${ico('info')}<span>Sobre o aplicativo</span><small>v${esc(APP_INFO.versao)}</small></button></div>
       </div>`;
 
-    const f = { 's-emp': 'empresa', 's-logo': 'logo', 's-pri': 'primary', 's-acc': 'accent', 's-dan': 'danger', 's-rad': 'radius' };
+    const f = { 's-emp': 'empresa', 's-slg': 'slogan', 's-logo': 'logo', 's-pri': 'primary', 's-acc': 'accent', 's-dan': 'danger', 's-rad': 'radius' };
     const menu = $('.menu', v), menuBtn = $('[data-menu]', v);
     const closeMenu = () => { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); };
 

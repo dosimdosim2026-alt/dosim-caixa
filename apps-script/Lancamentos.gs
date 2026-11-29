@@ -25,6 +25,27 @@ function validarLancamento_(p) {
   };
 }
 
+const CAT_ENTREGA_ = 'Taxa de entrega';
+
+/** Taxa de entrega informada na venda (0 = sem taxa). Só em venda nova, à vista; vira um lançamento separado. */
+function taxaEntregaValor_(p, d, edicao, parcelar) {
+  if (p.entrega_valor === undefined || p.entrega_valor === null || p.entrega_valor === '') return 0;
+  const v = Number(p.entrega_valor);
+  if (!isFinite(v) || v < 0) throw new Error('Informe um valor válido para a taxa de entrega.');
+  if (v === 0) return 0;
+  if (d.tipo !== 'entrada') throw new Error('A taxa de entrega só vale para entradas (vendas).');
+  if (edicao) throw new Error('A taxa de entrega só pode ser adicionada em um novo lançamento.');
+  if (parcelar) throw new Error('Venda parcelada não aceita taxa de entrega: lance a taxa em separado.');
+  return Math.round(v * 100) / 100;
+}
+
+/** Categoria "Taxa de entrega" (entrada): usa a existente ou cria na primeira vez. */
+function categoriaEntrega_() {
+  const chave = normalizar_(CAT_ENTREGA_);
+  const achou = Db.list('categorias').filter(function (c) { return c.tipo === 'entrada' && normalizar_(c.nome) === chave; })[0];
+  return achou || Db.insert('categorias', { nome: CAT_ENTREGA_, tipo: 'entrada', cor: '#F59E0B', ativo: true });
+}
+
 /** Regra de Ajustes (contato_regra): opcional | pendente (obrigatório se pendente) | sempre. */
 function exigirContato_(d, nome) {
   const regra = settingsGet_().contato_regra;
@@ -63,6 +84,7 @@ function lancamentosRoutes_() {
       if (!d.vencimento) throw new Error('Informe o vencimento da 1ª parcela.');
       d.status = 'pendente';                                   // parcelas são contas em aberto (a 1ª pode nascer paga)
     }
+    const taxa = taxaEntregaValor_(p, d, !!p.id, parcelar);
     const atual = p.id ? Db.list('lancamentos').filter(function (r) { return r.id === p.id; })[0] : null;
     if (p.id && !atual) throw new Error('Registro não encontrado.');
 
@@ -113,7 +135,14 @@ function lancamentosRoutes_() {
       d.parcela = atual.parcela; d.parcelas = atual.parcelas; d.grupo_id = atual.grupo_id;
       return Db.update('lancamentos', d.id, d);
     }
-    return Db.insert('lancamentos', d);
+    const salvo = Db.insert('lancamentos', d);
+    if (taxa > 0) {                                            // taxa de entrega: outra linha, para ver o total de entregas à parte
+      Db.insert('lancamentos', Object.assign({}, d, {
+        categoria_id: categoriaEntrega_().id, valor: taxa, item_id: '',
+        descricao: (CAT_ENTREGA_ + ' · ' + (d.descricao || 'venda')).slice(0, 200)
+      }));
+    }
+    return salvo;
   };
 
   // Dar baixa (marcar como pago/recebido): grava a DATA DO PAGAMENTO (padrão: hoje) e, se informada, a forma usada

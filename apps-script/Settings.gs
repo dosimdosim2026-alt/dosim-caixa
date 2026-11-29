@@ -1,6 +1,6 @@
 /** Configurações de UI (logo, paleta, tema) persistidas na aba "config". */
 const DEFAULT_CONFIG = {
-  empresa: 'Minha Empresa', logo: '',
+  empresa: 'Minha Empresa', logo: '', slogan: '',
   primary: '#4F46E5', accent: '#10B981', danger: '#EF4444',
   tema: 'auto', radius: '14',
   contato_regra: 'opcional' // opcional | pendente (obrigatório se pendente) | sempre

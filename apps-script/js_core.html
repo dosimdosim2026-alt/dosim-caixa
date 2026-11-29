@@ -145,9 +145,9 @@ const UI = {
 
 /** Botões segmentados: <div class="seg" data-f="campo"><button data-v="valor">…</button></div> */
 function bindSeg(root, s, cb) {
-  const paint = () => $$('.seg[data-f]', root).forEach(g => $$('button', g).forEach(b => b.classList.toggle('on', String(s[g.dataset.f]) === b.dataset.v)));
+  const paint = () => $$('.seg[data-f], .tabs[data-f], .chips[data-f]', root).forEach(g => $$('button', g).forEach(b => b.classList.toggle('on', String(s[g.dataset.f]) === b.dataset.v)));
   root.addEventListener('click', e => {
-    const b = e.target.closest('.seg[data-f] button'); if (!b) return;
+    const b = e.target.closest('.seg[data-f] button, .tabs[data-f] button, .chips[data-f] button'); if (!b) return;
     const f = b.parentNode.dataset.f, v = b.dataset.v;
     s[f] = v === 'true' ? true : v === 'false' ? false : v; paint(); if (cb) cb(f);
   });
@@ -167,6 +167,27 @@ function monthBar(onChange) {
   return el;
 }
 
+/* ===== Tela de abertura (splash): logo + nome + slogan, com a marca guardada da última abertura ===== */
+const Splash = {
+  KEY: 'cx-brand', t0: Date.now(), MIN: 900,
+  marca() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
+  lembrar(c) { try { localStorage.setItem(this.KEY, JSON.stringify({ empresa: c.empresa || '', slogan: c.slogan || '', logo: c.logo || '', primary: c.primary || '' })); } catch (e) { /* sem armazenamento: abre sem a marca */ } },
+  html(m) {
+    const cor = /^#[0-9a-f]{3,8}$/i.test(m.primary || '') ? m.primary : '#4F46E5', emp = String(m.empresa || '').trim();
+    const logo = m.logo ? `<img src="${esc(m.logo)}" alt="">` : esc(emp.slice(0, 1).toUpperCase());
+    const [a, ...r] = emp.split(' ');
+    return `<div class="splash" id="splash" style="--sp:${cor}" aria-hidden="true">${emp ? `<div class="sp-logo">${logo}</div>
+      <div class="sp-name"><b>${esc(a)}</b>${r.length ? ' ' + esc(r.join(' ')) : ''}</div>${m.slogan ? `<div class="sp-tag">${esc(m.slogan)}</div>` : ''}` : ''}
+      <div class="sp-bar"><i></i></div><div class="sp-by">by DevDias Tech Solutions</div></div>`;
+  },
+  show() { document.body.append(h(this.html(this.marca()))); setTimeout(() => this.hide(), 6000); },   // 6 s: nunca fica presa
+  hide() {
+    const el = document.getElementById('splash'); if (!el || el.dataset.saindo) return; el.dataset.saindo = '1';
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, Math.max(0, this.MIN - (Date.now() - this.t0)));
+  }
+};
+Splash.show();
+
 /* ===== Tema (aplica as configurações de UI) ===== */
 const Theme = {
   apply(c) {
@@ -177,7 +198,7 @@ const Theme = {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     $$('.logo').forEach(l => l.innerHTML = c.logo ? `<img src="${esc(c.logo)}" alt="">` : esc((c.empresa || '?')[0].toUpperCase()));
     $$('.brand-name').forEach(n => n.textContent = c.empresa);
-    document.title = c.empresa + ' · Fluxo de caixa';
+    document.title = c.empresa;
     Theme.setBarColor(c.primary);
   },
   /** PWA instalada: a barra de status do Android acompanha a cor da marca definida em Ajustes. */
@@ -205,7 +226,7 @@ const App = {
     $('#app').innerHTML = `
       <aside class="side"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div>
         <div class="grow-nav">${items}</div><button class="nav" data-info>${ico('info')}<span>Sobre o app</span></button><button class="btn primary" data-new>${ico('plus')} Novo lançamento</button></aside>
-      <header class="top"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div><button class="ib" data-info aria-label="Sobre o aplicativo">${ico('info')}</button></header>
+      <header class="top"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div></header>
       <main id="view"></main><nav class="tabbar">${tabs}</nav>
       <button class="fab" data-new aria-label="Novo lançamento">${ico('plus')}</button>`;
     $('#app').onclick = e => {
@@ -230,14 +251,14 @@ const App = {
     if (this.cur.group) v.append(h(`<div class="seg subnav">${this.mods.filter(m => m.group === this.cur.group).map(m =>
       `<button data-go="${m.id}" class="${m.id === id ? 'on' : ''}">${esc(m.label)}</button>`).join('')}</div>`));
     try { await this.cur.render(v); }
-    catch (e) { v.append(h(`<div class="empty">Não foi possível carregar. ${esc(e.message)}<br><small>Se o erro persistir, toque em ⓘ (Sobre) e confira as versões.</small></div>`)); }
+    catch (e) { v.append(h(`<div class="empty">Não foi possível carregar. ${esc(e.message)}<br><small>Se o erro persistir, abra Ajustes › Sobre o aplicativo e confira as versões.</small></div>`)); }
     v.classList.remove('busy');
   },
   refresh() { return this.cur && this.cur.refreshable === false ? Promise.resolve() : this.go(this.cur.id); }, // refreshable:false = não recarrega (evita perder edições)
   async start() {
     try { await Auth.ensure(); const b = await API.call('core.bootstrap'); Store.config = b.config; Store.categorias = b.categorias; Store.catalogo = b.catalogo; Store.contatos = b.contatos; }
-    catch (e) { $('#app').innerHTML = `<div class="empty" style="margin:auto">Erro ao iniciar: ${esc(e.message)}</div>`; return; }
-    this.shell(); Theme.apply(Store.config); this.go(this.mods[0].id);
+    catch (e) { $('#app').innerHTML = `<div class="empty" style="margin:auto">Erro ao iniciar: ${esc(e.message)}</div>`; Splash.hide(); return; }
+    this.shell(); Theme.apply(Store.config); Splash.lembrar(Store.config); this.go(this.mods[0].id); Splash.hide();
   }
 };
 </script>

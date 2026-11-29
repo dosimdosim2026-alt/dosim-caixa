@@ -50,6 +50,8 @@ const Lanc = {
         <label class="chk"><input type="checkbox" id="f-primpaga"> A 1ª parcela já foi paga (entrada)</label>
         <p class="muted" id="f-parc-prev" style="margin:-4px 0 14px;font-size:13px"></p>
       </div>`}
+      ${s.id ? '' : `<label class="chk" id="f-ent-w"><input type="checkbox" id="f-entrega"> Será entregue (cobrar taxa de entrega)</label>
+      <label id="f-entv-w" hidden>Taxa de entrega<input id="f-entv" inputmode="numeric" data-money placeholder="R$ 0,00" autocomplete="off"></label>`}
       <label><span id="f-forma-l"></span><select id="f-forma">${formaOpts}</select></label>
       <div class="seg" id="f-status-w" data-f="status"><button data-v="pago">Realizado</button><button data-v="pendente">Pendente</button></div>
       <div class="row end" style="flex-wrap:wrap">${s.id ? '<button class="btn danger" data-del>Excluir' + (ehParcela ? ' esta parcela' : '') + '</button>' : ''}${ehParcela && s.grupo_id ? '<button class="btn danger" data-delgrp>Excluir parcelas pendentes</button>' : ''}<button class="btn primary" data-save>Salvar lançamento</button></div>`;
@@ -93,6 +95,11 @@ const Lanc = {
         if (el('f-parc-box')) el('f-parc-box').hidden = !on;
         el('f-valor-l').textContent = on ? (ent() ? 'Valor total da venda' : 'Valor total da compra') : 'Valor';
         el('f-status-w').hidden = on;
+        if (el('f-entrega')) {   // taxa de entrega: só em venda (entrada) nova e à vista
+          const ok = ent() && !s.parcelado; el('f-ent-w').hidden = !ok;
+          if (!ok) el('f-entrega').checked = false;
+          el('f-entv-w').hidden = !(ok && el('f-entrega').checked);
+        }
         if (on && s.status !== 'pendente') { s.status = 'pendente'; repaintSeg(); }
         const mostraVenc = on || s.status === 'pendente';
         el('f-venc-w').hidden = !mostraVenc;
@@ -122,6 +129,7 @@ const Lanc = {
       });
       labels(); fillItens(); fillCats(); fillContatos(); parcelas();
 
+      if (el('f-entrega')) el('f-entrega').onchange = () => { parcelas(); if (el('f-entrega').checked) el('f-entv').focus(); };
       if (el('f-parcelado')) {
         el('f-parcelado').onchange = () => { s.parcelado = el('f-parcelado').checked; labels(); fillContatos(); parcelas(); };
         el('f-primpaga').onchange = () => { s.primeira_paga = el('f-primpaga').checked; parcelas(); };
@@ -194,14 +202,17 @@ const Lanc = {
           const venc = !el('f-venc-w').hidden ? el('f-venc').value : (s.vencimento || '');
           if (s.parcelado && !venc) throw new Error('Informe o vencimento da 1ª parcela.');
           const n = s.parcelado ? +el('f-nparc').value : 0;
+          const entrega = el('f-entrega') && el('f-entrega').checked ? parseMoney(el('f-entv').value) : 0;
+          if (el('f-entrega') && el('f-entrega').checked && !(entrega > 0)) throw new Error('Informe o valor da taxa de entrega.');
 
           await API.call('lancamentos.save', { id: s.id, tipo: s.tipo, status: s.status, valor: parseMoney(el('f-valor').value),
             descricao, item_id, salvar_catalogo: salvar, contato_id, contato_nome, salvar_contato: salvarC,
             data: el('f-data').value, vencimento: venc, data_pagamento: !el('f-pgto-w').hidden ? el('f-pgto').value : '', categoria_id: el('f-cat').value, forma: el('f-forma').value,
-            parcelado: !!s.parcelado, parcelas: n, primeira_paga: !!s.primeira_paga });
+            parcelado: !!s.parcelado, parcelas: n, primeira_paga: !!s.primeira_paga, entrega_valor: entrega || '' });
+          if (entrega) Store.categorias = await API.call('categorias.list');   // a categoria "Taxa de entrega" pode ter sido criada agora
           if (salvar) Store.catalogo = await API.call('catalogo.list');
           if (salvarC) Store.contatos = await API.call('contatos.list');
-          close(); UI.toast((s.parcelado ? `${n} parcelas lançadas` : 'Lançamento salvo') + (salvar ? ' · item no catálogo' : '') + (salvarC ? ' · contato salvo' : '')); App.refresh();
+          close(); UI.toast((s.parcelado ? `${n} parcelas lançadas` : 'Lançamento salvo') + (salvar ? ' · item no catálogo' : '') + (salvarC ? ' · contato salvo' : '') + (entrega ? ' · taxa de entrega lançada' : '')); App.refresh();
         });
         if (del && await UI.confirm(ehParcela ? 'Excluir somente esta parcela?' : 'Excluir este lançamento?')) UI.busy(del, async () => {
           await API.call('lancamentos.remove', { id: s.id }); close(); UI.toast(ehParcela ? 'Parcela excluída' : 'Lançamento excluído'); App.refresh();
@@ -219,10 +230,12 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
     const soPend = Lanc.situacao === 'pendente';
     v.append(h(`<div class="head"><div><h1>Lançamentos</h1><small>${soPend ? 'Contas em aberto, do vencimento mais próximo ao mais distante' : 'Entradas e saídas do período'}</small></div></div>`));
     if (!soPend) v.append(monthBar(() => App.refresh()));
-    v.append(h(`<div class="seg" data-f="tipo"><button data-v="">Todos</button><button data-v="entrada">Entradas</button><button data-v="saida">Saídas</button></div>`));
-    v.append(h(`<div class="seg" data-f="situacao"><button data-v="">Todas</button><button data-v="pendente">Pendentes</button><button data-v="pago">Realizadas</button></div>`));
+    // Contagens dos chips: Todas/Realizadas = mês; Pendentes = todas as contas em aberto (é o que a lista mostra)
+    const [doMes, abertas] = await Promise.all([API.call('lancamentos.list', { mes: Store.mes, tipo: Lanc.tipo }), API.call('lancamentos.list', { tipo: Lanc.tipo, status: 'pendente', ordem: 'asc' })]);
+    v.append(h(`<div class="tabs" data-f="tipo"><button data-v="">Tudo</button><button data-v="entrada">Entradas</button><button data-v="saida">Saídas</button></div>`));
+    v.append(h(`<div class="chips" data-f="situacao"><button data-v="">Todas ${doMes.length}</button><button data-v="pendente">Pendentes ${abertas.length}</button><button data-v="pago">Realizadas ${doMes.filter(r => r.status === 'pago').length}</button></div>`));
     bindSeg(v, Lanc, () => App.refresh());
-    const rows = await API.call('lancamentos.list', { mes: soPend ? '' : Store.mes, tipo: Lanc.tipo, status: Lanc.situacao, ordem: soPend ? 'asc' : '' });
+    const rows = soPend ? abertas : Lanc.situacao === 'pago' ? doMes.filter(r => r.status === 'pago') : doMes;
     const hoje = today();
     const list = h('<div class="list"></div>');
     list.innerHTML = rows.length ? rows.map(l => {

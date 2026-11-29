@@ -19,6 +19,7 @@ const Auth = {
   },
 
   prompt(brand) {
+    Splash.hide();
     return new Promise(resolve => {
       if (/^#[0-9a-f]{6}$/i.test(brand.primary || '')) document.documentElement.style.setProperty('--primary', brand.primary);
       const logo = brand.logo ? `<img src="${esc(brand.logo)}" alt="">` : esc(((brand.empresa || '?')[0] || '?').toUpperCase());

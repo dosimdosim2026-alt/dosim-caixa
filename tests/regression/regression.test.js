@@ -220,3 +220,21 @@ describe('REG-020 — a PWA podia ir ao ar com o servidor (Apps Script) desatual
     assert.ok(p.indexOf('deploy.ps1') > -1 && p.indexOf('deploy.ps1') < p.lastIndexOf('git push'));   // lastIndexOf: o comando real, não o comentário
   });
 });
+
+describe('REG-021 — o verify-server derrubava o Node no Windows (process.exit logo após fetch) e o deploy acusava servidor reprovado', () => {
+  const semComentarios = txt => txt.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');   // comentários podem citar process.exit() sem problema
+  const fonte = () => semComentarios(fs.readFileSync(path.join(ROOT_, 'scripts', 'verify-server.js'), 'utf8'));
+  test('nenhum script que usa fetch chama process.exit() (usa process.exitCode e deixa o Node encerrar sozinho)', () => {
+    const scripts = fs.readdirSync(path.join(ROOT_, 'scripts')).filter(f => f.endsWith('.js'));
+    for (const f of scripts) {
+      const src = semComentarios(fs.readFileSync(path.join(ROOT_, 'scripts', f), 'utf8'));
+      if (/\bfetch\b/.test(src)) assert.ok(!/process\.exit\s*\(/.test(src), f + ' usa fetch e process.exit()');
+    }
+  });
+  test('verify-server.js define o código de saída com process.exitCode', () => assert.match(fonte(), /process\.exitCode\s*=/));
+  test('o teste ignora comentários: process.exit() citado em comentário não conta', () => {
+    assert.equal(/process\.exit\s*\(/.test(semComentarios('// não use process.exit(1)\n/* nem process.exit(0) */\nconst a = 1;')), false);
+    assert.equal(/process\.exit\s*\(/.test(semComentarios('const a = 1; process.exit(1);')), true);
+    assert.match(semComentarios("const u = 'https://x.com'; process.exitCode = 1;"), /process\.exitCode/);     // URL não é comentário
+  });
+});

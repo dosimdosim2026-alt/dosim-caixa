@@ -67,6 +67,7 @@ async function main() {
   const versaoEsperada = process.env.APP_VERSAO || JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
   const r = await verificar({ url, versaoEsperada, pin: process.env.APP_PIN || '', tentativas: i > -1 ? Number(args[i + 1]) : 1, esperaMs: 6000 });
   r.linhas.forEach(l => console.log(l));
+  // Define o código de saída e deixa o Node encerrar sozinho: encerrar de forma forçada logo após um fetch derruba o Node no Windows (0xC0000409).
   process.exitCode = r.ok ? 0 : 1;
 }
 

@@ -3,6 +3,32 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.6.0] - 2026-11-28
+
+### Novidades
+- **Nome do app: "DoSim Gestão"** (manifesto da PWA, título da página e tela de abertura).
+- **Tela de abertura (splash):** ao abrir, mostra a logo, o nome e o **slogan** da empresa, com barra de carregamento e a assinatura "by DevDias Tech Solutions"; some sozinha quando o app termina de carregar (mínimo ~0,9 s, máximo 6 s, nunca fica presa; sai da frente se pedir o PIN). Na primeira abertura mostra só a barra; depois guarda a marca no aparelho (`cx-brand`) e já abre com ela.
+- **Ajustes › Identidade:** novo campo **Slogan** (usado na tela de abertura). Para ver o nome novo, mude o "Nome da empresa" em Ajustes para **DoSim Gestão**.
+- Exige servidor 1.6.0 (`minServidor`): o slogan é uma opção nova do servidor. Publique o Apps Script antes da PWA.
+- Testes: `tests/frontend/splash.test.js`, `tests/static/splash.test.js`, `tests/backend/settings.test.js`.
+
+## [1.5.0] - 2026-11-28
+
+### Novidades
+- **Taxa de entrega:** ao lançar uma venda (entrada) nova, o checkbox **"Será entregue (cobrar taxa de entrega)"** abre o campo do valor da taxa. A taxa é gravada como **outro lançamento**, na categoria **"Taxa de entrega"** (criada sozinha na primeira vez), com a mesma data, forma, cliente e situação (pendente/pago) da venda. Assim o painel e os lançamentos mostram o total de entregas separado das vendas. Não vale para saída, edição nem venda parcelada (o servidor recusa).
+
+### Interface
+- **Lançamentos — filtros reorganizados:** o tipo virou **abas** (Tudo · Entradas · Saídas) e a situação virou **chips com contagem** (Todas · Pendentes · Realizadas). Acabaram as duas barras iguais "Todos/Todas" uma sobre a outra.
+- **Painel — contas a pagar/receber:** o **nome do cliente/fornecedor aparece inteiro**, em linha própria e em destaque (sem "…"); o produto vem abaixo e pode quebrar de linha. Fica fácil dar baixa na pessoa e no item certos sem abrir o card.
+- **Publique o Apps Script antes da PWA:** a tela 1.5.0 exige o servidor 1.5.0 (`minServidor`), senão a taxa de entrega seria ignorada em silêncio; com servidor antigo aparece "Atualização necessária".
+- Testes: `tests/backend/entrega.test.js` e `tests/static/lancamentos-ui.test.js`.
+
+## [1.4.1] - 2026-11-28
+
+### Interface
+- **"Sobre o aplicativo" saiu do cabeçalho do celular** (o ícone ⓘ ficava mal posicionado ao lado do slogan) e foi para o fim de **Ajustes**, com a versão ao lado, como nos apps profissionais. No computador continua "Sobre o app" na barra lateral. Teste: `tests/static/sobre-local.test.js`.
+- Nenhuma mudança nas regras do servidor: continua compatível com o Apps Script 1.4.0 (`minServidor`), mas publique o Apps Script também para a versão ficar igual nos dois lados.
+
 ## [1.4.0] - 2026-11-23
 
 ### Publicação segura (não vai ao ar com erro)
@@ -19,6 +45,7 @@ Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/r
 - REG-018 — tela nova falando com servidor antigo mostrava erro técnico (`Cannot read properties of undefined (reading 'slice')`) em vez de avisar.
 - REG-019 — rótulo do período saía "Qui., 01 De Out. De 2026" (maiúscula em "de").
 - REG-020 — a PWA podia ir ao ar com o servidor (Apps Script) desatualizado.
+- REG-021 — o `verify-server.js` derrubava o Node no Windows (código 0xC0000409) por chamar `process.exit()` logo após um `fetch`; o `deploy.ps1` reprovava um servidor correto. Agora usa `process.exitCode` e um teste impede a volta (ignorando comentários).
 
 ## [1.3.0] - 2026-11-22
 

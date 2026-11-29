@@ -14,6 +14,7 @@ App.register({ id: 'config', label: 'Ajustes', icon: 'settings', order: 90, refr
       <div class="grid2" style="grid-template-columns:1fr">
       <div class="card"><h3>Identidade</h3>
         <label>Nome da empresa<input id="s-emp" maxlength="40"></label>
+        <label>Slogan (aparece na tela de abertura)<input id="s-slg" maxlength="60" placeholder="Ex.: Seu negócio doce, organizado"></label>
         <div class="logo-edit"><div class="logo"></div><div style="flex:1">
           <div class="row"><button class="btn" data-up>Enviar logo</button><button class="btn" data-rm>Remover</button></div>
           <input id="s-file" type="file" accept="image/*" hidden></div></div>
@@ -29,9 +30,11 @@ App.register({ id: 'config', label: 'Ajustes', icon: 'settings', order: 90, refr
         <small>Cliente (nas entradas) e fornecedor (nas saídas) é obrigatório:</small>
         <div class="seg" data-f="contato_regra" style="margin-top:8px"><button data-v="opcional">Nunca</button><button data-v="pendente">Se pendente</button><button data-v="sempre">Sempre</button></div>
         <small>“Se pendente” exige identificar quem deve ou a quem você deve pagar. Vale também ao editar lançamentos antigos.</small></div>
+      <div class="card"><h3>Sobre</h3>
+        <button class="btn" data-info style="width:100%;justify-content:space-between">${ico('info')}<span>Sobre o aplicativo</span><small>v${esc(APP_INFO.versao)}</small></button></div>
       </div>`;
 
-    const f = { 's-emp': 'empresa', 's-logo': 'logo', 's-pri': 'primary', 's-acc': 'accent', 's-dan': 'danger', 's-rad': 'radius' };
+    const f = { 's-emp': 'empresa', 's-slg': 'slogan', 's-logo': 'logo', 's-pri': 'primary', 's-acc': 'accent', 's-dan': 'danger', 's-rad': 'radius' };
     const menu = $('.menu', v), menuBtn = $('[data-menu]', v);
     const closeMenu = () => { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); };
 

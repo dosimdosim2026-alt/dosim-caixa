@@ -40,4 +40,10 @@ describe('Ajustes — configuração de UI e regras', () => {
     b.call('settings.save', { logo: 'data:image/png;base64,AAAA' });
     assert.equal(b.call('settings.save', { logo: '' }).logo, '');
   });
+
+  test('slogan (tela de abertura): começa vazio e é salvo como as demais opções', () => {
+    const b = loadBackend();
+    assert.equal(b.call('settings.get').slogan, '');
+    assert.equal(b.call('settings.save', { slogan: 'Seu negócio doce, organizado' }).slogan, 'Seu negócio doce, organizado');
+  });
 });

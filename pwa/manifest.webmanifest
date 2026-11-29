@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "DoSim · Fluxo de Caixa",
+  "name": "DoSim Gestão",
   "short_name": "DoSim",
-  "description": "Controle de entradas e saídas da DoSim.",
+  "description": "Gestão do negócio DoSim: caixa, contas a pagar e a receber.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "./",
