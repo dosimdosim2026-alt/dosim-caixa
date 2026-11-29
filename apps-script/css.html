@@ -189,8 +189,9 @@ svg.chart text.v{font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--
 .ov.saving{pointer-events:none}.ov.saving .sheet{pointer-events:none}
 @media(prefers-reduced-motion:reduce){.spin{animation-duration:1.8s}}
 @media(max-width:899px){/*layout-celular*/
-  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
-  .app{height:calc(100vh - env(safe-area-inset-top));height:calc(100dvh - env(safe-area-inset-top));min-height:0;overflow:hidden}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:pan-x pan-y}
+  body{padding-top:0}
+  .app{position:fixed;inset:0;height:auto;min-height:0;overflow:hidden;padding-top:env(safe-area-inset-top)}
   .top{position:static;flex:none;background:var(--bg);backdrop-filter:none}
   main#view{flex:1;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding-bottom:96px}
   .tabbar{position:static;flex:none}

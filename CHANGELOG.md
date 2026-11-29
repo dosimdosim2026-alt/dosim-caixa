@@ -11,7 +11,9 @@ Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/r
 - **Salvar com feedback de verdade:** o botão mostra um **spinner + "Salvando…"** (ou "Excluindo…"), a tela de edição fica travada contra toque duplo e, ao terminar, aparece o aviso de sucesso.
 
 ### Correções
-- **REG-023 — celular: arrastar espremia o cabeçalho e a barra inferior.** Agora o documento não rola: cabeçalho e barra inferior ficam parados e só a área de conteúdo rola (sem "efeito elástico" que colava o conteúdo na margem). Trocar de aba volta ao topo.
+- **REG-023 — celular: arrastar espremia o cabeçalho e a barra inferior.** Agora o documento não rola: cabeçalho e barra inferior ficam parados e só a área de conteúdo rola (sem "efeito elástico" que colava o conteúdo na margem). Trocar de aba volta ao topo. Ajuste no Android: o app usa a janela visível (`position:fixed; inset:0`) em vez de `vh/dvh`, que deixava a barra inferior cortada/enterrada sob a barra do sistema.
+- **Botão voltar do celular navega dentro do app:** com uma folha aberta (lançamento, confirmação, Sobre…), voltar a **fecha**; sem folha, volta à **tela anterior** (ex.: Lançamentos → Painel). Só na primeira tela o voltar sai do app. Se houver edição não salva, o aviso interno continua aparecendo. Testes: `tests/static/voltar-nativo.test.js`.
+- **Zoom de pinça travado no celular** (`maximum-scale=1, user-scalable=no` + `touch-action: pan-x pan-y`): evita ampliar a tela sem querer e desalinhar o layout.
 - Só a tela mudou: servidor segue compatível com o 1.7.0 (`minServidor`), mas publique o Apps Script também para a versão ficar igual nos dois lados.
 - Testes: `tests/frontend/chart.test.js`, `tests/frontend/fechamento.test.js`, `tests/frontend/lancamentos-ui.test.js`, `tests/static/mobile-scroll-busy.test.js`.
 

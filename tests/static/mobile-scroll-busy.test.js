@@ -11,8 +11,8 @@ describe('REG-023 — celular: só a lista rola; cabeçalho e barra inferior fic
     assert.ok(mobile.length > 50);
     assert.match(mobile, /html,body\{[^}]*overflow:hidden/); assert.match(mobile, /overscroll-behavior:none/);
   });
-  test('o app ocupa a altura da tela (dvh) e o #view rola sozinho, sem propagar o arrasto', () => {
-    assert.match(mobile, /100dvh/); assert.match(mobile, /main#view\{[^}]*overflow-y:auto[^}]*overscroll-behavior-y:contain/);
+  test('o app ocupa a janela visível (fixed/inset:0, sem vh) e o #view rola sozinho, sem propagar o arrasto', () => {
+    assert.match(mobile, /\.app\{[^}]*position:fixed;inset:0/); assert.ok(!/100d?vh/.test(mobile), 'unidades vh variam no Android'); assert.match(mobile, /main#view\{[^}]*overflow-y:auto[^}]*overscroll-behavior-y:contain/);
   });
   test('cabeçalho e barra inferior saem do fluxo de rolagem (não são sticky/fixed no celular)', () => {
     assert.match(mobile, /\.top\{[^}]*position:static/); assert.match(mobile, /\.tabbar\{[^}]*position:static/); assert.match(mobile, /--topbar:0px/);
@@ -28,5 +28,13 @@ describe('Salvar: feedback de andamento', () => {
   });
   test('CSS do spinner, bloqueio e movimento reduzido', () => {
     assert.match(css, /\.btn\.loading/); assert.match(css, /\.spin\{/); assert.match(css, /\.ov\.saving/); assert.match(css, /prefers-reduced-motion[^}]*\{[^}]*\.spin/);
+  });
+});
+
+describe('Sem zoom de pinça no celular (evita "zoom sem querer" que desalinha a tela)', () => {
+  test('viewport trava o zoom e o CSS só permite arrastar', () => {
+    for (const f of ['scripts/pwa-template.html', 'pwa/index.html', 'pwa/offline.html'])
+      assert.match(fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8'), /maximum-scale=1, user-scalable=no/, f);
+    assert.match(mobile, /touch-action:pan-x pan-y/);
   });
 });
