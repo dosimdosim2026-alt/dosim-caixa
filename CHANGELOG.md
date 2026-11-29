@@ -3,6 +3,26 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.8.0] - 2026-11-29
+
+### Novidades
+- **Lançamentos — Total filtrado e subtotal por dia:** logo acima da lista aparece o **total do que está filtrado** (Entradas, Saídas e Saldo; só o que cabe quando a aba é Entradas ou Saídas), com a quantidade de lançamentos, e a lista é separada por **dia** com o subtotal de cada um (dia do pagamento nos realizados; vencimento nos em aberto). Muda junto com abas, chips, busca e o filtro "Entregas". A taxa de entrega entra no total da venda. Acabou a calculadora.
+- Só a tela mudou: o servidor segue compatível com o 1.7.0 (`minServidor`), mas publique o Apps Script também para a versão ficar igual nos dois lados.
+- Testes: `tests/frontend/lancamentos-ui.test.js` (totais em centavos, grupos por dia, tela).
+
+## [1.7.0] - 2026-11-29
+
+### Novidades
+- **Taxa de entrega vinculada à venda:** a taxa continua sendo uma linha própria (categoria "Taxa de entrega", para relatórios), mas agora é **ligada à venda** (coluna nova `venda_id`, criada sozinha na planilha) e aparece **dentro do mesmo card da venda**, em Lançamentos e no Painel (contas a receber), com o total (venda + entrega).
+- A taxa **acompanha a venda**: dar baixa na venda dá baixa na taxa; editar a venda sincroniza situação, datas, forma e cliente; excluir a venda exclui a taxa. Ao **editar** a venda dá para mudar o valor da taxa, incluir (se não havia) ou remover (desmarcando o checkbox).
+- **Busca e filtro em Lançamentos:** campo de busca (cliente, item, categoria, forma; sem acento nem caixa) e botão **Entregas N**, que mostra só as vendas com entrega. Buscar "taxa" também acha essas vendas.
+- A taxa continua não valendo para saída nem venda parcelada. Taxas lançadas na 1.6.x (sem vínculo) continuam aparecendo como linhas separadas; para vinculá-las, exclua a taxa antiga e marque a entrega na venda.
+
+### Interface
+- **Nomes dos botões de situação, por tipo** (padrão de apps financeiros): entrada = **Recebido / A receber**; saída = **Pago / A pagar**. Nos filtros: **A receber / Recebidas**, **A pagar / Pagas**, e **Em aberto / Concluídas** quando o tipo é "Tudo". O selo do card também usa o termo certo (antes: "Pendente"/"Realizado").
+- Exige servidor 1.7.0 (`minServidor`): publique o Apps Script antes da PWA.
+- Testes: `tests/backend/entrega.test.js`, `tests/frontend/lancamentos-ui.test.js`, `tests/static/lancamentos-ui.test.js`.
+
 ## [1.6.1] - 2026-11-28
 
 ### Correções

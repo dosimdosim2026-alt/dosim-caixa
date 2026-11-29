@@ -64,11 +64,12 @@ function dashboardRoutes_() {
           .sort(function (a, b) { return String(dataCaixa_(a)).localeCompare(String(dataCaixa_(b))) || String(a.criado_em).localeCompare(String(b.criado_em)); });
         const vencidas = abertos.filter(function (r) { return dataCaixa_(r) < hoje; });
         const prox = abertos.filter(function (r) { return dataCaixa_(r) >= hoje && dataCaixa_(r) <= em7; });
+        const qtd = function (rows) { return agruparTaxas_(rows).length; };     // venda + taxa de entrega = 1 conta
         return {
-          total: total(abertos), qtd: abertos.length,
-          vencidas: { qtd: vencidas.length, total: total(vencidas) },
-          proximos7: { qtd: prox.length, total: total(prox) },
-          itens: abertos.slice(0, 8).map(enriquecer)
+          total: total(abertos), qtd: qtd(abertos),
+          vencidas: { qtd: qtd(vencidas), total: total(vencidas) },
+          proximos7: { qtd: qtd(prox), total: total(prox) },
+          itens: agruparTaxas_(abertos).slice(0, 8).map(enriquecer)
         };
       };
 
@@ -80,7 +81,7 @@ function dashboardRoutes_() {
         porCategoria: porCategoria, serie: serie
       };
       if (periodo === 'dia') {                              // fechamento do dia: tudo que foi pago/recebido nele
-        out.movimentos = cur.filter(function (r) { return r.status === 'pago'; })
+        out.movimentos = agruparTaxas_(cur.filter(function (r) { return r.status === 'pago'; }))
           .sort(function (a, b) { return String(a.criado_em).localeCompare(String(b.criado_em)); }).map(enriquecer);
       }
       return out;

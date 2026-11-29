@@ -27,16 +27,55 @@ function validarLancamento_(p) {
 
 const CAT_ENTREGA_ = 'Taxa de entrega';
 
-/** Taxa de entrega informada na venda (0 = sem taxa). Só em venda nova, à vista; vira um lançamento separado. */
-function taxaEntregaValor_(p, d, edicao, parcelar) {
-  if (p.entrega_valor === undefined || p.entrega_valor === null || p.entrega_valor === '') return 0;
-  const v = Number(p.entrega_valor);
+/**
+ * Taxa de entrega informada na venda: undefined = não veio no pedido (a taxa existente só acompanha a venda),
+ * 0 = sem taxa (remove a existente), número > 0 = valor da taxa. Só vale para entrada à vista.
+ */
+function taxaEntregaValor_(p, d, atual, parcelar) {
+  if (p.entrega_valor === undefined || p.entrega_valor === null) return undefined;
+  const v = p.entrega_valor === '' ? 0 : Number(p.entrega_valor);
   if (!isFinite(v) || v < 0) throw new Error('Informe um valor válido para a taxa de entrega.');
   if (v === 0) return 0;
   if (d.tipo !== 'entrada') throw new Error('A taxa de entrega só vale para entradas (vendas).');
-  if (edicao) throw new Error('A taxa de entrega só pode ser adicionada em um novo lançamento.');
-  if (parcelar) throw new Error('Venda parcelada não aceita taxa de entrega: lance a taxa em separado.');
+  if (parcelar || (atual && atual.parcelas)) throw new Error('Venda parcelada não aceita taxa de entrega: lance a taxa em separado.');
   return Math.round(v * 100) / 100;
+}
+
+/** Cria a taxa como linha própria, ligada à venda (venda_id) e com os mesmos dados de data, situação, forma e cliente. */
+function inserirTaxa_(d, vendaId, valor) {
+  return Db.insert('lancamentos', Object.assign({}, d, {
+    id: undefined, venda_id: vendaId, categoria_id: categoriaEntrega_().id, valor: valor, item_id: '',
+    descricao: (CAT_ENTREGA_ + ' · ' + (d.descricao || 'venda')).slice(0, 200)
+  }));
+}
+
+/** Ao editar a venda: aplica o novo valor da taxa (0 remove, > 0 cria/atualiza) e mantém a taxa igual à venda. */
+function sincronizarTaxa_(d, taxa) {
+  const filhos = Db.list('lancamentos').filter(function (r) { return r.venda_id === d.id; });
+  if (taxa === 0) { if (filhos.length) Db.removeMany('lancamentos', filhos.map(function (r) { return r.id; })); return; }
+  if (taxa > 0 && !filhos.length) { inserirTaxa_(d, d.id, taxa); return; }
+  filhos.forEach(function (f) {
+    const patch = {
+      data: d.data, status: d.status, forma: d.forma, contato_id: d.contato_id, contato_nome: d.contato_nome, vencimento: d.vencimento,
+      data_pagamento: d.data_pagamento, descricao: (CAT_ENTREGA_ + ' · ' + (d.descricao || 'venda')).slice(0, 200)
+    };
+    if (taxa > 0) patch.valor = taxa;
+    Db.update('lancamentos', f.id, patch);
+  });
+}
+
+/**
+ * Taxa de entrega dentro do card da venda: tira da lista as linhas de taxa cuja venda também está na lista
+ * e põe na venda a soma (taxa) e o id da taxa (taxa_id). Taxa sem venda na lista continua aparecendo sozinha.
+ */
+function agruparTaxas_(rows) {
+  const ids = {}, soma = {}, idTaxa = {};
+  rows.forEach(function (r) { ids[r.id] = true; });
+  const filho = function (r) { return r.venda_id && ids[r.venda_id]; };
+  rows.forEach(function (r) { if (filho(r)) { soma[r.venda_id] = (soma[r.venda_id] || 0) + Number(r.valor); idTaxa[r.venda_id] = r.id; } });
+  return rows.filter(function (r) { return !filho(r); }).map(function (r) {
+    return Object.assign({}, r, { taxa: Math.round((soma[r.id] || 0) * 100) / 100, taxa_id: idTaxa[r.id] || '' });
+  });
 }
 
 /** Categoria "Taxa de entrega" (entrada): usa a existente ou cria na primeira vez. */
@@ -67,7 +106,7 @@ function lancamentosRoutes_() {
   const routes = crudRoutes_('lancamentos', crud);
 
   routes['lancamentos.list'] = function (p) {
-    const rows = crud.list(p);
+    const rows = agruparTaxas_(crud.list(p));
     if (p.ordem === 'asc') rows.sort(function (a, b) { return String(dataCaixa_(a)).localeCompare(String(dataCaixa_(b))); });
     return rows;
   };
@@ -84,9 +123,9 @@ function lancamentosRoutes_() {
       if (!d.vencimento) throw new Error('Informe o vencimento da 1ª parcela.');
       d.status = 'pendente';                                   // parcelas são contas em aberto (a 1ª pode nascer paga)
     }
-    const taxa = taxaEntregaValor_(p, d, !!p.id, parcelar);
     const atual = p.id ? Db.list('lancamentos').filter(function (r) { return r.id === p.id; })[0] : null;
     if (p.id && !atual) throw new Error('Registro não encontrado.');
+    const taxa = taxaEntregaValor_(p, d, atual, parcelar);
 
     // --- contato (cliente nas entradas, fornecedor nas saídas) ---
     let contato = p.contato_id ? Db.list('contatos').filter(function (c) { return c.id === p.contato_id; })[0] : null;
@@ -133,15 +172,12 @@ function lancamentosRoutes_() {
     else if (!d.data_pagamento) d.data_pagamento = (atual && atual.status === 'pago' && atual.data_pagamento) || d.data;
     if (atual) {                                               // editar uma parcela não muda a que grupo ela pertence
       d.parcela = atual.parcela; d.parcelas = atual.parcelas; d.grupo_id = atual.grupo_id;
-      return Db.update('lancamentos', d.id, d);
+      const salvoAtual = Db.update('lancamentos', d.id, d);
+      if (!atual.venda_id) sincronizarTaxa_(d, taxa);          // a taxa acompanha a venda (situação, datas, forma, cliente)
+      return salvoAtual;
     }
     const salvo = Db.insert('lancamentos', d);
-    if (taxa > 0) {                                            // taxa de entrega: outra linha, para ver o total de entregas à parte
-      Db.insert('lancamentos', Object.assign({}, d, {
-        categoria_id: categoriaEntrega_().id, valor: taxa, item_id: '',
-        descricao: (CAT_ENTREGA_ + ' · ' + (d.descricao || 'venda')).slice(0, 200)
-      }));
-    }
+    if (taxa > 0) inserirTaxa_(d, salvo.id, taxa);             // taxa de entrega: linha própria (relatórios), ligada à venda
     return salvo;
   };
 
@@ -154,7 +190,18 @@ function lancamentosRoutes_() {
     if (p.data_pagamento) patch.data_pagamento = p.data_pagamento;
     else if (atual.status !== 'pago' || !ISO_.test(String(atual.data_pagamento || ''))) patch.data_pagamento = dataValida_(p.hoje) ? p.hoje : hojeISO_();
     if (FORMAS_.indexOf(p.forma) > -1) patch.forma = p.forma;
-    return Db.update('lancamentos', p.id, patch);
+    const salvo = Db.update('lancamentos', p.id, patch);
+    Db.list('lancamentos').filter(function (r) { return r.venda_id === p.id && r.status === 'pendente'; })     // a taxa é paga junto com a venda
+      .forEach(function (f) { Db.update('lancamentos', f.id, patch); });
+    return salvo;
+  };
+
+  // Excluir a venda leva a taxa junto
+  routes['lancamentos.remove'] = function (p) {
+    const filhos = Db.list('lancamentos').filter(function (r) { return r.venda_id === p.id; });
+    const ok = crud.remove(p);
+    if (filhos.length) Db.removeMany('lancamentos', filhos.map(function (r) { return r.id; }));
+    return ok;
   };
 
   // Excluir um parcelamento inteiro (por padrão só as parcelas ainda pendentes; todas:true apaga também as pagas)

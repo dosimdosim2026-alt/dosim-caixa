@@ -36,10 +36,11 @@ function radarHtml(d, hoje) {
     + `<span>Próximos 7 dias · ${brl(b.proximos7.total)}</span>`;
   const linhas = b.itens.map(i => {
     const info = vencInfo(i.venc, hoje), nome = i.descricao || i.categoria || 'Sem descrição';
-    const meta = [`<span class="due ${info.cls}">${info.texto}</span>`, i.contato ? '' : esc(i.categoria || '')].filter(Boolean).join(' · ');
+    const entrega = Number(i.taxa) > 0, total = Number(i.valor) + Number(i.taxa || 0);
+    const meta = [`<span class="due ${info.cls}">${info.texto}</span>`, i.contato ? '' : esc(i.categoria || ''), entrega ? `inclui entrega ${brl(i.taxa)}` : ''].filter(Boolean).join(' · ');
     const pessoa = i.contato ? `<b class="pessoa">${esc(i.contato)}</b>` : '';
     return `<div class="item"><span class="grow" data-edit="${i.id}">${pessoa}<span class="prod">${esc(nome)}${i.parcelas ? ` <i class="chip">${i.parcela}/${i.parcelas}</i>` : ''}</span><small>${meta}</small></span>
-      <b class="${pagar ? 'neg' : 'pos'}">${brl(i.valor)}</b><button class="btn sm" data-baixa="${i.id}">${acao}</button></div>`;
+      <b class="${pagar ? 'neg' : 'pos'}">${brl(total)}</b><button class="btn sm" data-baixa="${i.id}">${acao}</button></div>`;
   }).join('');
   return `<div class="head-row"><h3>${pagar ? 'Contas a pagar' : 'Contas a receber'}</h3>
       <div class="seg mini"><button data-radar="saida" class="${pagar ? 'on' : ''}">A pagar</button><button data-radar="entrada" class="${pagar ? '' : 'on'}">A receber</button></div></div>
