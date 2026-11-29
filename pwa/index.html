@@ -460,14 +460,14 @@ const App = {
   async start() {
     try { await Auth.ensure(); const b = await API.call('core.bootstrap'); Store.config = b.config; Store.categorias = b.categorias; Store.catalogo = b.catalogo; Store.contatos = b.contatos; }
     catch (e) { $('#app').innerHTML = `<div class="empty" style="margin:auto">Erro ao iniciar: ${esc(e.message)}</div>`; Splash.hide(); return; }
-    this.shell(); Theme.apply(Store.config); Splash.lembrar(Store.config); this.go(this.mods[0].id); Splash.hide();
+    this.shell(); Theme.apply(Store.config); Splash.lembrar(Store.config); await this.go(this.mods[0].id); Splash.hide();   // espera a 1ª tela ficar pronta: sem "Carregando…" em branco entre a splash e o painel
   }
 };
 </script>
 <script>
 /** Versão desta TELA. Igual à do servidor (Version.gs) e à do package.json: um teste confere.
  *  minServidor = menor versão do servidor com a qual esta tela funciona (aumente quando a tela passar a exigir algo novo). */
-const APP_INFO = { versao: '1.6.0', data: '2026-11-28', minServidor: '1.6.0', desenvolvedor: 'DevDias Tech Solutions' };
+const APP_INFO = { versao: '1.6.1', data: '2026-11-28', minServidor: '1.6.0', desenvolvedor: 'DevDias Tech Solutions' };
 
 /** Compara versões "a.b.c": -1, 0 ou 1. Vazio/indefinido é mais antigo que qualquer versão. */
 function cmpVersao(a, b) {

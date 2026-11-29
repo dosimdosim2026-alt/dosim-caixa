@@ -258,7 +258,7 @@ const App = {
   async start() {
     try { await Auth.ensure(); const b = await API.call('core.bootstrap'); Store.config = b.config; Store.categorias = b.categorias; Store.catalogo = b.catalogo; Store.contatos = b.contatos; }
     catch (e) { $('#app').innerHTML = `<div class="empty" style="margin:auto">Erro ao iniciar: ${esc(e.message)}</div>`; Splash.hide(); return; }
-    this.shell(); Theme.apply(Store.config); Splash.lembrar(Store.config); this.go(this.mods[0].id); Splash.hide();
+    this.shell(); Theme.apply(Store.config); Splash.lembrar(Store.config); await this.go(this.mods[0].id); Splash.hide();   // espera a 1ª tela ficar pronta: sem "Carregando…" em branco entre a splash e o painel
   }
 };
 </script>

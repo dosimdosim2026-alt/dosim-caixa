@@ -238,3 +238,10 @@ describe('REG-021 — o verify-server derrubava o Node no Windows (process.exit 
     assert.match(semComentarios("const u = 'https://x.com'; process.exitCode = 1;"), /process\.exitCode/);     // URL não é comentário
   });
 });
+
+describe('REG-022 — a splash sumia antes da primeira tela carregar e deixava aparecer o "Carregando…" em branco', () => {
+  const core = () => fs.readFileSync(path.join(ROOT_, 'apps-script', 'js_core.html'), 'utf8');
+  test('App.start espera a primeira tela terminar (await this.go) e só então esconde a splash', () => {
+    assert.match(core(), /await this\.go\(this\.mods\[0\]\.id\);\s*Splash\.hide\(\)/);
+  });
+});

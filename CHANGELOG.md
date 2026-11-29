@@ -3,6 +3,11 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.6.1] - 2026-11-28
+
+### Correções
+- REG-022 — a tela de abertura (splash) sumia assim que os dados iniciais chegavam, antes de o Painel terminar de carregar, e aparecia um "Carregando…" em branco entre as duas telas. Agora a splash só sai quando a primeira tela está pronta (continua com o limite de 6 s para nunca ficar presa). Não muda o servidor: segue compatível com o Apps Script 1.6.0.
+
 ## [1.6.0] - 2026-11-28
 
 ### Novidades
