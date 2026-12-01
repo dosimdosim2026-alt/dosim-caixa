@@ -28,7 +28,7 @@ App.register({ id: 'config', label: 'Ajustes', icon: 'settings', order: 90, refr
         <label>Arredondamento dos cantos<input id="s-rad" type="range" min="4" max="26"></label></div>
       <div class="card"><h3>Lançamentos</h3>
         <small>Cliente (nas entradas) e fornecedor (nas saídas) é obrigatório:</small>
-        <div class="seg" data-f="contato_regra" style="margin-top:8px"><button data-v="opcional">Nunca</button><button data-v="pendente">Se pendente</button><button data-v="sempre">Sempre</button></div>
+        <div class="seg compact" data-f="contato_regra" style="margin-top:8px"><button data-v="opcional">Nunca</button><button data-v="pendente">Se pendente</button><button data-v="sempre">Sempre</button></div>
         <small>“Se pendente” exige identificar quem deve ou a quem você deve pagar. Vale também ao editar lançamentos antigos.</small></div>
       <div class="card"><h3>Sobre</h3>
         <button class="btn" data-info style="width:100%;justify-content:space-between">${ico('info')}<span>Sobre o aplicativo</span><small>v${esc(APP_INFO.versao)}</small></button></div>

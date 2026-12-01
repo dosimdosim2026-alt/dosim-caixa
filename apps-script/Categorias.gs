@@ -1,3 +1,21 @@
+/** Onde a categoria está sendo usada (para o usuário saber o que ajustar antes de excluir). Exemplos: os 15 mais recentes. */
+function categoriaUso_(id) {
+  const ct = {}; Db.list('contatos').forEach(function (c) { ct[c.id] = c.nome; });
+  const usados = Db.list('lancamentos').filter(function (l) { return l.categoria_id === id; })
+    .sort(function (a, b) { return String(b.data).localeCompare(String(a.data)); });
+  const pai = {}; Db.list('lancamentos').forEach(function (l) { pai[l.id] = l; });
+  return {
+    lancamentos: usados.length,
+    taxasVinculadas: usados.filter(function (l) { return !!l.venda_id; }).length,
+    itens: Db.list('catalogo').filter(function (i) { return i.categoria_id === id; }).map(function (i) { return { id: i.id, nome: i.nome }; }),
+    exemplos: usados.slice(0, 15).map(function (l) {
+      const v = l.venda_id ? (pai[l.venda_id] || {}) : l;      // a taxa mostra a venda a que pertence
+      return { id: l.venda_id || l.id, data: l.data, descricao: v.descricao || l.descricao, valor: Number(l.valor), tipo: l.tipo, taxa: !!l.venda_id,
+        cliente: v.contato_nome || ct[v.contato_id] || '', pedido_num: v.pedido_num || '' };
+    })
+  };
+}
+
 /** Tipos de entrada e saída (categorias). */
 function categoriasCrud_() {
   return makeCrud_('categorias', {
@@ -15,11 +33,19 @@ function categoriasCrud_() {
       };
     },
     beforeDelete: function (id) {
-      const emUso = Db.list('lancamentos').some(function (l) { return l.categoria_id === id; });
-      const emItem = Db.list('catalogo').some(function (i) { return i.categoria_id === id; });
-      if (emUso || emItem) throw new Error('Categoria em uso por lançamentos ou itens do catálogo. Marque como inativa em vez de excluir.');
+      const u = categoriaUso_(id);
+      if (u.lancamentos || u.itens.length) {
+        const partes = [];
+        if (u.lancamentos) partes.push(u.lancamentos + ' lançamento' + (u.lancamentos > 1 ? 's' : '') + (u.taxasVinculadas ? ' (' + u.taxasVinculadas + ' ' + (u.taxasVinculadas > 1 ? 'são taxas de entrega ligadas a vendas, que aparecem dentro do cartão da venda' : 'é taxa de entrega ligada a uma venda, que aparece dentro do cartão da venda') + ')' : ''));
+        if (u.itens.length) partes.push(u.itens.length + ' item' + (u.itens.length > 1 ? 's' : '') + ' do catálogo');
+        throw new Error('Categoria em uso por ' + partes.join(' e ') + '. Ajuste esses registros ou marque a categoria como inativa.');
+      }
     },
     sort: function (a, b) { return a.tipo.localeCompare(b.tipo) || a.nome.localeCompare(b.nome); }
   });
 }
-function categoriasRoutes_() { return crudRoutes_('categorias', categoriasCrud_()); }
+function categoriasRoutes_() {
+  const r = crudRoutes_('categorias', categoriasCrud_());
+  r['categorias.uso'] = function (p) { return categoriaUso_(String(p.id || '')); };
+  return r;
+}

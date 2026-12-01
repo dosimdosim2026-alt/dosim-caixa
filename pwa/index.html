@@ -211,6 +211,8 @@ svg.chart text.v{font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--
 .add-prod{width:100%;border:1.5px dashed var(--primary);color:var(--primary);background:transparent;border-radius:12px;padding:11px;font-weight:600;margin:0 0 12px;cursor:pointer}
 .tot-venda{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin:4px 0 14px;font-size:14px}.tot-venda>div{display:flex;justify-content:space-between;margin:3px 0}.tot-venda .t{font-size:17px;margin-top:6px}
 .item.pedido{align-items:flex-start}.item.pedido .sub{display:block;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border)}.item.pedido .sub .l{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:2px 0}.item.pedido .sub .l.entrega{color:var(--primary)}
+.uso{border:1px solid var(--border);border-radius:12px;max-height:260px;overflow-y:auto;overscroll-behavior:contain;margin-top:8px}.uso-l{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-top:1px solid var(--border);font-size:13.5px}.uso-l:first-child{border-top:0}.uso-l .grow{min-width:0;display:flex;flex-direction:column}.uso-l small{color:var(--muted);white-space:normal;overflow:visible;text-overflow:clip}
+.seg.compact button{white-space:nowrap;font-size:13px;padding:0 6px}
 .seg.need{outline:2px solid var(--danger);outline-offset:2px;border-radius:12px}
 .btn.loading,.btn.loading:disabled{opacity:1;cursor:progress}.btn.loading{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .spin{width:16px;height:16px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;display:inline-block;animation:spin .7s linear infinite;flex:none}
@@ -554,7 +556,7 @@ const App = {
 <script>
 /** Versão desta TELA. Igual à do servidor (Version.gs) e à do package.json: um teste confere.
  *  minServidor = menor versão do servidor com a qual esta tela funciona (aumente quando a tela passar a exigir algo novo). */
-const APP_INFO = { versao: '1.12.1', data: '2026-12-01', minServidor: '1.12.0', desenvolvedor: 'DevDias Tech Solutions' };
+const APP_INFO = { versao: '1.12.2', data: '2026-12-01', minServidor: '1.12.0', desenvolvedor: 'DevDias Tech Solutions' };
 
 /** Compara versões "a.b.c": -1, 0 ou 1. Vazio/indefinido é mais antigo que qualquer versão. */
 function cmpVersao(a, b) {
@@ -1487,11 +1489,35 @@ const Cat = {
           await API.call('categorias.save', { id: s.id, tipo: s.tipo, ativo: s.ativo, nome: $('#c-nome', box).value, cor: $('#c-cor', box).value });
           await done('Categoria salva')();
         });
-        if (del && await UI.confirm('Excluir esta categoria?')) UI.busy(del, async () => {
-          await API.call('categorias.remove', { id: s.id }); await done('Categoria excluída')();
-        });
+        if (del) UI.busy(del, async () => {
+          const u = await API.call('categorias.uso', { id: s.id });
+          if (u.lancamentos || u.itens.length) return Cat.emUso(s, u, close);              // mostra ONDE está o uso, em vez de só recusar
+          if (await UI.confirm('Excluir esta categoria?')) { await API.call('categorias.remove', { id: s.id }); await done('Categoria excluída')(); }
+        }, 'Verificando…');
       });
     });
+  },
+  /** Aviso "não dá para excluir ainda": mostra exatamente onde a categoria é usada e leva até lá. */
+  emUso(s, u, fechaForm) {
+    const brlx = n => brl(Math.abs(n)), quando = x => fmtDate(x.data);
+    const linhas = u.exemplos.map(x => `<div class="uso-l"><span class="grow"><b>${esc(x.descricao || '(sem descrição)')}</b><small>${quando(x)}${x.cliente ? ' · ' + esc(x.cliente) : ''}${x.taxa ? ' · <i class="chip">taxa de entrega' + (x.pedido_num ? ' · venda #' + esc(String(x.pedido_num)) : '') + '</i>' : ''}</small></span><b>${brlx(x.valor)}</b></div>`).join('');
+    const mais = u.lancamentos > u.exemplos.length ? `<small>…e mais ${u.lancamentos - u.exemplos.length}. Mostrando os mais recentes.</small>` : '';
+    const body = `<p>A categoria <b>${esc(s.nome)}</b> ainda está em uso${u.lancamentos ? ` por <b>${u.lancamentos}</b> lançamento${u.lancamentos > 1 ? 's' : ''}` : ''}${u.itens.length ? `${u.lancamentos ? ' e' : ''} por <b>${u.itens.length}</b> item${u.itens.length > 1 ? 's' : ''} do catálogo` : ''}.</p>
+      ${u.taxasVinculadas ? `<p class="muted">${u.taxasVinculadas} deles ${u.taxasVinculadas > 1 ? 'são taxas de entrega ligadas' : 'é uma taxa de entrega ligada'} a vendas: não aparecem como linha própria, ficam <b>dentro do cartão da venda</b>. Para liberar, abra a venda e desmarque “Será entregue”.</p>` : ''}
+      ${linhas ? `<div class="uso">${linhas}</div>${mais}` : ''}
+      ${u.itens.length ? `<p style="margin-top:12px"><b>Itens do catálogo:</b> ${u.itens.map(i => esc(i.nome)).join(', ')}</p>` : ''}
+      <div class="row end" style="flex-wrap:wrap;margin-top:14px">${u.itens.length ? '<button class="btn" data-cat>Ver catálogo</button>' : ''}${u.lancamentos ? '<button class="btn" data-ver>Ver lançamentos</button>' : ''}${s.ativo ? '<button class="btn primary" data-inativa>Marcar como inativa</button>' : ''}</div>`;
+    UI.modal('Não dá para excluir ainda', body, (box, close) => box.addEventListener('click', async e => {
+      if (e.target.closest('[data-ver]')) {
+        const x = u.exemplos[0]; if (x && x.data) Store.mes = String(x.data).slice(0, 7);
+        Lanc.tipo = ''; Lanc.situacao = ''; Lanc.soEntregas = false; Lanc.busca = s.nome; close(); fechaForm(); App.go('lancamentos');
+      }
+      if (e.target.closest('[data-cat]')) { close(); fechaForm(); App.go('catalogo'); }
+      const ina = e.target.closest('[data-inativa]');
+      if (ina) UI.busy(ina, async () => {
+        await API.call('categorias.save', { id: s.id, tipo: s.tipo, ativo: false, nome: s.nome, cor: s.cor }); close(); fechaForm(); UI.toast('Categoria marcada como inativa'); await Cat.reload(); App.refresh();
+      });
+    }));
   }
 };
 
@@ -1545,7 +1571,7 @@ App.register({ id: 'config', label: 'Ajustes', icon: 'settings', order: 90, refr
         <label>Arredondamento dos cantos<input id="s-rad" type="range" min="4" max="26"></label></div>
       <div class="card"><h3>Lançamentos</h3>
         <small>Cliente (nas entradas) e fornecedor (nas saídas) é obrigatório:</small>
-        <div class="seg" data-f="contato_regra" style="margin-top:8px"><button data-v="opcional">Nunca</button><button data-v="pendente">Se pendente</button><button data-v="sempre">Sempre</button></div>
+        <div class="seg compact" data-f="contato_regra" style="margin-top:8px"><button data-v="opcional">Nunca</button><button data-v="pendente">Se pendente</button><button data-v="sempre">Sempre</button></div>
         <small>“Se pendente” exige identificar quem deve ou a quem você deve pagar. Vale também ao editar lançamentos antigos.</small></div>
       <div class="card"><h3>Sobre</h3>
         <button class="btn" data-info style="width:100%;justify-content:space-between">${ico('info')}<span>Sobre o aplicativo</span><small>v${esc(APP_INFO.versao)}</small></button></div>

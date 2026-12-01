@@ -3,6 +3,13 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.12.2] - 2026-12-01
+
+### Correções
+- **Ajustes › Lançamentos:** as opções "Nunca / Se pendente / Sempre" ficam em **uma linha só** no celular (fonte 13 px, sem quebra).
+- **Excluir categoria em uso (não era bug):** a categoria "Taxa de entrega" só tinha lançamentos **ligados a vendas**, que aparecem **dentro do cartão da venda** e não como linha própria — por isso a exclusão era recusada mesmo sem lançamentos avulsos. Agora, em vez de só recusar, a tela **"Não dá para excluir ainda"** mostra **exatamente onde** a categoria é usada: quantidade, os 15 registros mais recentes (data, descrição, cliente, valor, e se é taxa de entrega de uma venda #n), os itens do catálogo, e atalhos **Ver lançamentos**, **Ver catálogo** e **Marcar como inativa**. A mensagem do servidor também traz a contagem. Para liberar a "Taxa de entrega": abra cada venda listada e desmarque "Será entregue" (ou apenas deixe a categoria como está: ela é recriada sozinha sempre que uma venda tem entrega).
+- Servidor: nova rota `categorias.uso` (publique o Apps Script também; `minServidor` segue 1.12.0). Testes: `tests/backend/categoria-uso.test.js`, `tests/static/config-uso-categoria.test.js`.
+
 ## [1.12.1] - 2026-12-01
 
 ### Desempenho

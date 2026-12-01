@@ -18,11 +18,35 @@ const Cat = {
           await API.call('categorias.save', { id: s.id, tipo: s.tipo, ativo: s.ativo, nome: $('#c-nome', box).value, cor: $('#c-cor', box).value });
           await done('Categoria salva')();
         });
-        if (del && await UI.confirm('Excluir esta categoria?')) UI.busy(del, async () => {
-          await API.call('categorias.remove', { id: s.id }); await done('Categoria excluída')();
-        });
+        if (del) UI.busy(del, async () => {
+          const u = await API.call('categorias.uso', { id: s.id });
+          if (u.lancamentos || u.itens.length) return Cat.emUso(s, u, close);              // mostra ONDE está o uso, em vez de só recusar
+          if (await UI.confirm('Excluir esta categoria?')) { await API.call('categorias.remove', { id: s.id }); await done('Categoria excluída')(); }
+        }, 'Verificando…');
       });
     });
+  },
+  /** Aviso "não dá para excluir ainda": mostra exatamente onde a categoria é usada e leva até lá. */
+  emUso(s, u, fechaForm) {
+    const brlx = n => brl(Math.abs(n)), quando = x => fmtDate(x.data);
+    const linhas = u.exemplos.map(x => `<div class="uso-l"><span class="grow"><b>${esc(x.descricao || '(sem descrição)')}</b><small>${quando(x)}${x.cliente ? ' · ' + esc(x.cliente) : ''}${x.taxa ? ' · <i class="chip">taxa de entrega' + (x.pedido_num ? ' · venda #' + esc(String(x.pedido_num)) : '') + '</i>' : ''}</small></span><b>${brlx(x.valor)}</b></div>`).join('');
+    const mais = u.lancamentos > u.exemplos.length ? `<small>…e mais ${u.lancamentos - u.exemplos.length}. Mostrando os mais recentes.</small>` : '';
+    const body = `<p>A categoria <b>${esc(s.nome)}</b> ainda está em uso${u.lancamentos ? ` por <b>${u.lancamentos}</b> lançamento${u.lancamentos > 1 ? 's' : ''}` : ''}${u.itens.length ? `${u.lancamentos ? ' e' : ''} por <b>${u.itens.length}</b> item${u.itens.length > 1 ? 's' : ''} do catálogo` : ''}.</p>
+      ${u.taxasVinculadas ? `<p class="muted">${u.taxasVinculadas} deles ${u.taxasVinculadas > 1 ? 'são taxas de entrega ligadas' : 'é uma taxa de entrega ligada'} a vendas: não aparecem como linha própria, ficam <b>dentro do cartão da venda</b>. Para liberar, abra a venda e desmarque “Será entregue”.</p>` : ''}
+      ${linhas ? `<div class="uso">${linhas}</div>${mais}` : ''}
+      ${u.itens.length ? `<p style="margin-top:12px"><b>Itens do catálogo:</b> ${u.itens.map(i => esc(i.nome)).join(', ')}</p>` : ''}
+      <div class="row end" style="flex-wrap:wrap;margin-top:14px">${u.itens.length ? '<button class="btn" data-cat>Ver catálogo</button>' : ''}${u.lancamentos ? '<button class="btn" data-ver>Ver lançamentos</button>' : ''}${s.ativo ? '<button class="btn primary" data-inativa>Marcar como inativa</button>' : ''}</div>`;
+    UI.modal('Não dá para excluir ainda', body, (box, close) => box.addEventListener('click', async e => {
+      if (e.target.closest('[data-ver]')) {
+        const x = u.exemplos[0]; if (x && x.data) Store.mes = String(x.data).slice(0, 7);
+        Lanc.tipo = ''; Lanc.situacao = ''; Lanc.soEntregas = false; Lanc.busca = s.nome; close(); fechaForm(); App.go('lancamentos');
+      }
+      if (e.target.closest('[data-cat]')) { close(); fechaForm(); App.go('catalogo'); }
+      const ina = e.target.closest('[data-inativa]');
+      if (ina) UI.busy(ina, async () => {
+        await API.call('categorias.save', { id: s.id, tipo: s.tipo, ativo: false, nome: s.nome, cor: s.cor }); close(); fechaForm(); UI.toast('Categoria marcada como inativa'); await Cat.reload(); App.refresh();
+      });
+    }));
   }
 };
 
