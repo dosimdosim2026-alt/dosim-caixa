@@ -3,6 +3,20 @@
  * Regime de caixa: o realizado (pago) conta no dia em que o pagamento foi feito (data_pagamento);
  * o pendente conta no vencimento (previsão). O radar de contas em aberto olha todos os meses.
  */
+/** Produtos mais vendidos do período (pela data da venda): soma unidades e valor; ignora saídas e taxa de entrega. Venda antiga (sem quantidade) = 1 unidade. */
+function rankingProdutos_(rows, ref) {
+  const por = {};
+  rows.forEach(function (r) {
+    if (r.tipo !== 'entrada' || r.venda_id || String(r.data).indexOf(ref) !== 0) return;
+    const nome = String(r.descricao || '').trim(); if (!nome) return;
+    const k = normalizar_(nome), q = Number(r.quantidade) > 0 ? Number(r.quantidade) : 1;
+    const o = por[k] || (por[k] = { nome: nome, unidades: 0, valor: 0, vendas: 0 });
+    o.unidades += q; o.valor += Number(r.valor); o.vendas += 1;
+  });
+  return Object.keys(por).map(function (k) { const o = por[k]; o.unidades = Math.round(o.unidades * 1000) / 1000; o.valor = Math.round(o.valor * 100) / 100; return o; })
+    .sort(function (a, b) { return b.unidades - a.unidades || b.valor - a.valor; }).slice(0, 10);
+}
+
 function dashboardRoutes_() {
   return {
     'dashboard.summary': function (p) {
@@ -78,7 +92,8 @@ function dashboardRoutes_() {
         contasPagar: radar('saida'), contasReceber: radar('entrada'),
         porContato: porContato, entradas: arred(entradas), saidas: arred(saidas), saldo: arred(entradas - saidas),
         aReceber: sum(cur, 'entrada', 'pendente'), aPagar: sum(cur, 'saida', 'pendente'),
-        porCategoria: porCategoria, serie: serie
+        porCategoria: porCategoria, serie: serie,
+        ranking: rankingProdutos_(all, ref)
       };
       if (periodo === 'dia') {                              // fechamento do dia: tudo que foi pago/recebido nele
         out.movimentos = agruparTaxas_(cur.filter(function (r) { return r.status === 'pago'; }))

@@ -3,6 +3,18 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.11.0] - 2026-11-30
+
+### Novidades
+- **Venda com vários produtos (combo):** ao tocar em **Entrada** em um lançamento novo, abre **"Nova venda"** com a lista de produtos. Cada produto tem **item, quantidade e valor unitário**; o total da venda soma tudo (mais a taxa de entrega, que é cobrada **uma vez só** por venda). Cada produto é gravado como **um lançamento separado** na base, todos ligados ao mesmo **ID de venda** (`pedido_id`) e ao número da venda (`Venda #0001`), o que permite filtrar um produto só do combo.
+- **Lista:** a venda aparece como **um cartão** (cliente, nº da venda, produtos com quantidade e valor, taxa de entrega). Ao **buscar um produto** (ou o nº da venda, ex.: `#42`) a lista mostra o item sozinho, com cliente e nº da venda, e o total filtrado mostra as **unidades**. Tocar abre a venda inteira para editar (incluir/tirar produto, mudar quantidade).
+- **Dar baixa** em um produto quita a **venda inteira** (produtos e taxa); **excluir a venda** remove todos os produtos e a taxa.
+- **Quantidade por produto** (aceita decimais, ex.: 0,5 kg) e **ranking dos produtos mais vendidos** no Painel (dia, mês ou ano; pela data da venda; por unidades, com o valor). Vendas antigas, sem quantidade, contam 1 unidade.
+- Parcelar uma venda continua pelo botão **Parcelar** (lançamento simples). Saídas seguem no formulário de sempre.
+- Servidor: novas colunas `quantidade`, `valor_unit`, `pedido_id`, `pedido_num` (criadas automaticamente), rotas `lancamentos.save_pedido` e `lancamentos.remove_pedido`, e `ranking` no `dashboard.summary`. `minServidor` = 1.11.0: **publique o Apps Script antes do app** (o `publicar.ps1` já faz nessa ordem).
+- Limites desta versão: o contas a pagar/receber do Painel ainda lista cada produto da venda em linha própria (a baixa quita a venda toda); venda com vários produtos não é parcelada.
+- Testes: `tests/backend/pedido.test.js`, `tests/frontend/venda.test.js`, contrato em `tests/static/contract.test.js`.
+
 ## [1.10.0] - 2026-11-30
 
 ### Novidades

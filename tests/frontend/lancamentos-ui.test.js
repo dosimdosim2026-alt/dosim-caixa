@@ -85,6 +85,6 @@ describe('Filtro Entregas: só o valor da taxa', () => {
   });
   test('a tela usa o helper só no filtro e abre o lançamento original', () => {
     const src = lê('js_lancamentos.html');
-    assert.match(src, /Lanc\.soEntregas \? lancSoEntregas\(rows\)/); assert.match(src, /Lanc\.form\(rows\.find/);
+    assert.match(src, /Lanc\.soEntregas \? lancSoEntregas\(rows\)/); assert.match(src, /Lanc\.abrir\(rows\.find/);
   });
 });

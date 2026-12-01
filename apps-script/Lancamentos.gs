@@ -21,7 +21,9 @@ function validarLancamento_(p) {
     contato_id: '', contato_nome: '',
     vencimento: p.vencimento ? String(p.vencimento) : '',
     parcela: '', parcelas: '', grupo_id: '',
-    data_pagamento: p.data_pagamento ? String(p.data_pagamento) : ''
+    data_pagamento: p.data_pagamento ? String(p.data_pagamento) : '',
+    quantidade: p.quantidade ? Number(p.quantidade) : '', valor_unit: p.valor_unit ? Number(p.valor_unit) : '',
+    pedido_id: p.pedido_id ? String(p.pedido_id) : '', pedido_num: p.pedido_num ? Number(p.pedido_num) : ''
   };
 }
 
@@ -44,7 +46,7 @@ function taxaEntregaValor_(p, d, atual, parcelar) {
 /** Cria a taxa como linha própria, ligada à venda (venda_id) e com os mesmos dados de data, situação, forma e cliente. */
 function inserirTaxa_(d, vendaId, valor) {
   return Db.insert('lancamentos', Object.assign({}, d, {
-    id: undefined, venda_id: vendaId, categoria_id: categoriaEntrega_().id, valor: valor, item_id: '',
+    id: undefined, venda_id: vendaId, categoria_id: categoriaEntrega_().id, valor: valor, item_id: '', quantidade: '', valor_unit: '',
     descricao: (CAT_ENTREGA_ + ' · ' + (d.descricao || 'venda')).slice(0, 200)
   }));
 }
@@ -192,8 +194,9 @@ function lancamentosRoutes_() {
     else if (atual.status !== 'pago' || !ISO_.test(String(atual.data_pagamento || ''))) patch.data_pagamento = dataValida_(p.hoje) ? p.hoje : hojeISO_();
     if (FORMAS_.indexOf(p.forma) > -1) patch.forma = p.forma;
     const salvo = Db.update('lancamentos', p.id, patch);
-    Db.list('lancamentos').filter(function (r) { return r.venda_id === p.id && r.status === 'pendente'; })     // a taxa é paga junto com a venda
-      .forEach(function (f) { Db.update('lancamentos', f.id, patch); });
+    Db.list('lancamentos').filter(function (r) {                                  // a taxa é paga junto com a venda; a venda com vários produtos, junto
+      return r.id !== p.id && r.status === 'pendente' && (r.venda_id === p.id || (atual.pedido_id && r.pedido_id === atual.pedido_id));
+    }).forEach(function (f) { Db.update('lancamentos', f.id, patch); });
     return salvo;
   };
 
@@ -203,6 +206,49 @@ function lancamentosRoutes_() {
     const ok = crud.remove(p);
     if (filhos.length) Db.removeMany('lancamentos', filhos.map(function (r) { return r.id; }));
     return ok;
+  };
+
+  // Venda com vários produtos: um lançamento por produto (pedido_id em comum), taxa de entrega uma vez só (ligada a um produto).
+  routes['lancamentos.save_pedido'] = function (p) {
+    if (p.tipo !== 'entrada') throw new Error('Venda com vários produtos só vale para entradas.');
+    if (p.parcelado === true) throw new Error('Venda com vários produtos não pode ser parcelada.');
+    const itens = Array.isArray(p.itens) ? p.itens : [];
+    if (!itens.length) throw new Error('Informe ao menos um produto.');
+    const prontos = itens.map(function (it) {
+      const q = Math.round(Number(it.quantidade) * 1000) / 1000, u = Math.round(Number(it.valor_unit) * 100) / 100;
+      if (!(q > 0)) throw new Error('Informe a quantidade de cada produto.');
+      if (!(u > 0)) throw new Error('Informe o valor de cada produto.');
+      return Object.assign({}, p, { id: it.id || undefined, descricao: it.descricao, item_id: it.item_id || '', salvar_catalogo: it.salvar_catalogo === true,
+        quantidade: q, valor_unit: u, valor: Math.round(q * u * 100) / 100, itens: undefined, categoria_id: it.categoria_id || p.categoria_id });
+    });
+    prontos.forEach(function (d) { validarLancamento_(d); });                       // valida tudo antes de gravar qualquer coisa
+    const todas = Db.list('lancamentos');
+    const existentes = p.pedido_id ? todas.filter(function (r) { return r.pedido_id === p.pedido_id && !r.venda_id; }) : [];
+    if (p.pedido_id && !existentes.length) throw new Error('Venda não encontrada.');
+    const pedidoId = p.pedido_id || Utilities.getUuid();
+    const num = existentes.length ? Number(existentes[0].pedido_num) || '' : todas.reduce(function (m, r) { return Math.max(m, Number(r.pedido_num) || 0); }, 0) + 1;
+    const mantidos = {}; prontos.forEach(function (d) { if (d.id) mantidos[d.id] = true; });
+    existentes.forEach(function (r) { if (!mantidos[r.id]) routes['lancamentos.remove']({ id: r.id }); });   // produto tirado da venda (leva a taxa dele)
+    const comTaxa = {}; Db.list('lancamentos').forEach(function (r) { if (r.venda_id && r.pedido_id === pedidoId) comTaxa[r.venda_id] = true; });
+    let dono = null;                                                                  // quem guarda a taxa: quem já tem, senão o 1º produto
+    prontos.forEach(function (d) { if (!dono && d.id && comTaxa[d.id]) dono = d; });
+    if (!dono) dono = prontos[0];
+    let primeiro = null;
+    prontos.forEach(function (d) {
+      d.pedido_id = pedidoId; d.pedido_num = num;
+      if (d === dono) d.entrega_valor = p.entrega_valor; else delete d.entrega_valor;
+      const salvo = routes['lancamentos.save'](d); if (!primeiro) primeiro = salvo;
+    });
+    return primeiro;
+  };
+
+  // Excluir a venda inteira (todos os produtos e a taxa de entrega)
+  routes['lancamentos.remove_pedido'] = function (p) {
+    const id = String(p.pedido_id || '');
+    if (!id) throw new Error('Venda não informada.');
+    const alvo = Db.list('lancamentos').filter(function (r) { return r.pedido_id === id; });
+    if (!alvo.length) throw new Error('Venda não encontrada.');
+    return { removidas: Db.removeMany('lancamentos', alvo.map(function (r) { return r.id; })) };
   };
 
   // Excluir um parcelamento inteiro (por padrão só as parcelas ainda pendentes; todas:true apaga também as pagas)

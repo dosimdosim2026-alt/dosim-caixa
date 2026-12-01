@@ -50,6 +50,8 @@ describe('Contrato — formulário de lançamento → lancamentos.save', () => {
   const enviadas = chavesEnviadas('js_lancamentos.html', 'lancamentos.save');
   const lidas = new Set([...chavesLidas('Lancamentos.gs', 'function validarLancamento_', 'function exigirContato_'),
                          ...chavesLidas('Lancamentos.gs', "routes['lancamentos.save']", "routes['lancamentos.baixa']")]);
+  // quantidade/valor_unit/pedido_* são enviados só pela venda com vários produtos (save_pedido), não pelo formulário simples
+  ['quantidade', 'valor_unit', 'pedido_id', 'pedido_num'].forEach(k => lidas.delete(k));
   test('o formulário envia tudo o que o servidor lê (data do pagamento, vencimento, parcelas, contato, catálogo…)', () => {
     for (const k of lidas) assert.ok(enviadas.has(k), `o servidor lê "${k}" mas o formulário não envia`);
   });
@@ -75,5 +77,19 @@ describe('Contrato — baixa e painel', () => {
   });
   test('excluir parcelamento envia grupo_id (lido pelo servidor)', () => {
     assert.ok(chavesEnviadas('js_lancamentos.html', 'lancamentos.remove_grupo').has('grupo_id'));
+  });
+});
+
+describe('Contrato — formulário de venda → lancamentos.save_pedido', () => {
+  const enviadas = chavesEnviadas('js_lancamentos.html', 'lancamentos.save_pedido');
+  const proprias = chavesLidas('Lancamentos.gs', "routes['lancamentos.save_pedido']", "routes['lancamentos.remove_pedido']");
+  // o resto do corpo segue para lancamentos.save (Object.assign), que lê as demais chaves
+  const repassadas = new Set([...chavesLidas('Lancamentos.gs', 'function validarLancamento_', 'function exigirContato_'),
+                              ...chavesLidas('Lancamentos.gs', "routes['lancamentos.save']", "routes['lancamentos.baixa']")]);
+  test('a venda envia tudo o que o servidor lê diretamente (itens, pedido_id, entrega…)', () => {
+    for (const k of proprias) assert.ok(enviadas.has(k) || k === 'parcelado', `o servidor lê "${k}" mas a venda não envia`);
+  });
+  test('a venda não envia nada que o servidor ignora (erro de digitação)', () => {
+    for (const k of enviadas) assert.ok(proprias.has(k) || repassadas.has(k), `a venda envia "${k}" mas o servidor não lê`);
   });
 });

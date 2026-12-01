@@ -10,7 +10,7 @@ function lancFiltra(rows, busca, soEntregas) {
   return rows.filter(r => {
     if (soEntregas && !temEntrega(r)) return false;
     if (!q) return true;
-    return norm([r.descricao, r.contato_nome, catOf(r.categoria_id).nome, r.forma ? formaCurta(r.forma) : '', Number(r.taxa) > 0 ? 'taxa de entrega entrega' : ''].join(' ')).includes(q);
+    return norm([r.descricao, r.contato_nome, catOf(r.categoria_id).nome, r.forma ? formaCurta(r.forma) : '', Number(r.taxa) > 0 ? 'taxa de entrega entrega' : '', r.pedido_num ? 'venda #' + r.pedido_num + ' ' + r.pedido_num : ''].join(' ')).includes(q);
   });
 }
 /** Total do que está na tela (em centavos, para não acumular erro): a taxa de entrega já vem somada na venda. */
@@ -34,7 +34,168 @@ function lancGrupos(rows) {
   out.forEach(g => g.totais = lancTotais(g.itens));
   return out;
 }
+const qtdFmt = n => String(Number(n) > 0 ? Number(n) : 1).replace('.', ',');
+/** Totais da venda com vários produtos (centavos, sem erro de arredondamento): produtos = Σ quantidade × valor; total soma a entrega. */
+function vendaTotais(itens, entrega) {
+  let c = 0, un = 0;
+  itens.forEach(i => { const q = Number(i.quantidade) || 0, u = Number(i.valor_unit) || 0; c += Math.round(q * u * 100); un += q; });
+  const e = Math.round((Number(entrega) || 0) * 100);
+  return { produtos: c / 100, entrega: e / 100, total: (c + e) / 100, unidades: Math.round(un * 1000) / 1000 };
+}
+/** Une os produtos da mesma venda (pedido_id) em um cartão só, na posição do 1º; lançamentos antigos ficam como estão. Não altera as linhas originais. */
+function lancPedidos(rows) {
+  const out = [], idx = {};
+  rows.forEach(r => {
+    if (!r.pedido_id) { out.push(r); return; }
+    if (!(r.pedido_id in idx)) { idx[r.pedido_id] = out.length; out.push(Object.assign({}, r, { _pedido: true, itens: [], valor: 0, taxa: 0 })); }
+    const g = out[idx[r.pedido_id]];
+    g.itens.push(r); g.valor = Math.round((g.valor + Number(r.valor)) * 100) / 100; g.taxa = Math.round((g.taxa + Number(r.taxa || 0)) * 100) / 100;
+  });
+  return out;
+}
+
+/** Venda com vários produtos: um lançamento por produto (para filtrar cada um), todos ligados ao mesmo número de venda. */
+function vendaForm(rows, inicial) {
+  rows = rows || [];
+  const f0 = rows[0] || {}, edit = rows.length > 0;
+  const s = Object.assign({ data: today(), status: '', forma: 'pix', categoria_id: '', contato_id: '', contato_nome: '', vencimento: '', data_pagamento: '', entrega: 0 }, inicial || {},
+    edit ? { data: f0.data, status: f0.status, forma: f0.forma, categoria_id: f0.categoria_id, contato_id: f0.contato_id, contato_nome: f0.contato_nome, vencimento: f0.vencimento || '', data_pagamento: f0.data_pagamento || '',
+      entrega: rows.reduce((t, r) => t + Number(r.taxa || 0), 0), pedido_id: f0.pedido_id, pedido_num: f0.pedido_num } : {});
+  s.itens = edit ? rows.map(r => ({ id: r.id, item_id: r.item_id || '', descricao: r.descricao, quantidade: r.quantidade || 1, valor_unit: r.valor_unit || Number(r.valor) / (Number(r.quantidade) || 1) }))
+    : [{ item_id: '', descricao: '', quantidade: 1, valor_unit: '' }];
+  const OUTRO = '__outro', regra = Store.config.contato_regra || 'opcional';
+  const catalogo = () => Store.catalogo.filter(i => i.tipo === 'entrada' && (i.ativo || s.itens.some(x => x.item_id === i.id)));
+  const clientes = () => Store.contatos.filter(c => c.cliente && (c.ativo || c.id === s.contato_id));
+  const exigido = () => regra === 'sempre' || (regra === 'pendente' && s.status === 'pendente');
+  if (edit && !s.contato_id && s.contato_nome) { const m = Store.contatos.find(c => norm(c.nome) === norm(s.contato_nome)); if (m) s.contato_id = m.id; }
+  let csel = s.contato_id || (s.contato_nome ? OUTRO : '');
+  const body = `
+    ${edit ? `<p class="muted" style="margin:-4px 0 12px">Venda #${esc(String(s.pedido_num || ''))} · editar altera todos os produtos juntos.</p>` : ''}
+    <label><span id="v-cont-l"></span><select id="v-cont"></select></label>
+    <label id="v-cman-w" hidden>Nome do cliente<input id="v-cnome" maxlength="80" autocomplete="off"></label>
+    <div class="lbl-s">Produtos da venda</div><div id="v-itens"></div>
+    <button type="button" class="add-prod" data-add>+ Adicionar produto</button>
+    <label class="chk" id="v-ent-w"><input type="checkbox" id="v-entrega"> Será entregue (cobrar taxa de entrega)</label>
+    <label id="v-entv-w" hidden>Taxa de entrega<input id="v-entv" inputmode="numeric" data-money placeholder="R$ 0,00" autocomplete="off"></label>
+    <div class="tot-venda" id="v-tot"></div>
+    <div class="two"><label>Data da venda<input id="v-data" type="date"></label><label>Categoria<select id="v-cat"></select></label></div>
+    <label>Forma de recebimento<select id="v-forma">${FORMAS.map(f => `<option value="${f[0]}">${f[1]}</option>`).join('')}</select></label>
+    <div class="seg" id="v-status-w" data-f="status"><button data-v="pago">${rotSituacao('entrada').pago}</button><button data-v="pendente">${rotSituacao('entrada').aberto}</button></div>
+    <label id="v-venc-w" hidden>Vencimento<input id="v-venc" type="date"></label>
+    <label id="v-pgto-w" hidden>Data do recebimento<input id="v-pgto" type="date"></label>
+    <div class="row end" style="flex-wrap:wrap">${edit ? '<button class="btn danger" data-del>Excluir venda</button>' : ''}${edit ? '' : '<button class="btn" data-simples>Parcelar</button>'}<button class="btn primary" data-save>Salvar venda</button></div>`;
+  UI.modal(edit ? 'Editar venda' : 'Nova venda', body, (box, close) => {
+    const el = id => $('#' + id, box), val = () => ({ itens: s.itens, entrega: el('v-entrega').checked ? parseMoney(el('v-entv').value) : 0 });
+    el('v-data').value = s.data; el('v-forma').value = s.forma || 'pix'; el('v-venc').value = s.vencimento; el('v-pgto').value = s.data_pagamento; el('v-cnome').value = s.contato_nome;
+    if (s.entrega > 0) { el('v-entrega').checked = true; el('v-entv').value = moneyFmt(s.entrega); }
+    el('v-cat').innerHTML = Store.categorias.filter(c => c.tipo === 'entrada' && c.ativo !== false).map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
+    if (s.categoria_id) el('v-cat').value = s.categoria_id;
+    const fillContatos = () => {
+      el('v-cont-l').textContent = 'Cliente' + (exigido() ? '' : ' (opcional)');
+      el('v-cont').innerHTML = `<option value="">${exigido() ? 'Selecione…' : 'Não informar'}</option>` + clientes().map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('') + `<option value="${OUTRO}">Outro (digitar manualmente)</option>`;
+      el('v-cont').value = csel; el('v-cman-w').hidden = csel !== OUTRO;
+    };
+    const resumo = () => {
+      const t = vendaTotais(s.itens, val().entrega), n = s.itens.length;
+      el('v-tot').innerHTML = `<div><span>Produtos (${qtdFmt(t.unidades)} un.)</span><span>${brl(t.produtos)}</span></div>${t.entrega ? `<div><span>Taxa de entrega</span><span>${brl(t.entrega)}</span></div>` : ''}<div class="t"><b>Total da venda</b><b>${brl(t.total)}</b></div>`;
+      $$('[data-sub]', box).forEach((b, i) => { b.textContent = brl(vendaTotais([s.itens[i]], 0).total); });
+      $$('[data-rm]', box).forEach(b => { b.hidden = n < 2; });
+    };
+    const paintItens = () => {
+      const cat = catalogo();
+      el('v-itens').innerHTML = s.itens.map((it, i) => {
+        const sel = it.item_id || (it.descricao ? OUTRO : '');
+        return `<div class="it-venda" data-i="${i}"><select data-k="item"><option value="">Selecione o produto…</option>${cat.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}<option value="${OUTRO}" ${sel === OUTRO ? 'selected' : ''}>Outro (digitar manualmente)</option></select>
+          <input data-k="desc" maxlength="200" placeholder="Nome do produto" value="${esc(it.item_id ? '' : it.descricao)}" ${sel === OUTRO ? '' : 'hidden'} autocomplete="off">
+          <div class="row"><input data-k="qtd" inputmode="decimal" aria-label="Quantidade" class="qtd" value="${esc(qtdFmt(it.quantidade))}"><span class="muted">×</span>
+            <input data-k="un" data-money inputmode="numeric" aria-label="Valor unitário" placeholder="R$ 0,00" value="${it.valor_unit ? moneyFmt(it.valor_unit) : ''}"><b data-sub></b><button type="button" class="ib" data-rm aria-label="Remover produto">${ico('x')}</button></div></div>`;
+      }).join('');
+      resumo();
+    };
+    const mostra = () => {
+      el('v-venc-w').hidden = s.status !== 'pendente'; el('v-pgto-w').hidden = s.status !== 'pago';
+      if (s.status === 'pendente' && !el('v-venc').value) el('v-venc').value = el('v-data').value;
+      if (s.status === 'pago' && !el('v-pgto').value) el('v-pgto').value = el('v-data').value;
+      el('v-entv-w').hidden = !el('v-entrega').checked; fillContatos(); resumo();
+    };
+    bindSeg(box, s, f => { if (f === 'status') el('v-status-w').classList.remove('need'); mostra(); });
+    fillContatos(); paintItens(); mostra();
+    el('v-cont').onchange = () => { csel = el('v-cont').value; s.contato_id = csel && csel !== OUTRO ? csel : ''; el('v-cman-w').hidden = csel !== OUTRO; if (csel === OUTRO) el('v-cnome').focus(); };
+    el('v-entrega').onchange = () => { mostra(); if (el('v-entrega').checked) el('v-entv').focus(); };
+    el('v-entv').addEventListener('input', resumo);
+    el('v-itens').addEventListener('input', e => {
+      const row = e.target.closest('[data-i]'); if (!row) return; const it = s.itens[+row.dataset.i], k = e.target.dataset.k;
+      if (k === 'qtd') it.quantidade = parseFloat(String(e.target.value).replace(',', '.')) || 0;
+      if (k === 'un') it.valor_unit = parseMoney(e.target.value);
+      if (k === 'desc') it.descricao = e.target.value;
+      resumo();
+    });
+    el('v-itens').addEventListener('change', e => {
+      if (e.target.dataset.k !== 'item') return;
+      const row = e.target.closest('[data-i]'), it = s.itens[+row.dataset.i], v = e.target.value, d = $('[data-k="desc"]', row);
+      d.hidden = v !== OUTRO;
+      if (v === OUTRO) { it.item_id = ''; d.focus(); return; }
+      it.item_id = v; const c = Store.catalogo.find(x => x.id === v); it.descricao = c ? c.nome : '';
+      if (c && c.preco !== '' && !it.valor_unit) { it.valor_unit = Number(c.preco); $('[data-k="un"]', row).value = moneyFmt(c.preco); }
+      if (c && c.categoria_id && s.itens.length === 1 && Store.categorias.some(k => k.id === c.categoria_id && k.tipo === 'entrada' && k.ativo)) el('v-cat').value = c.categoria_id;
+      resumo();
+    });
+    el('v-data').addEventListener('change', () => { if (!rows.length) { if (s.status === 'pago') el('v-pgto').value = el('v-data').value; } });
+    box.addEventListener('click', async e => {
+      if (e.target.closest('[data-add]')) { s.itens.push({ item_id: '', descricao: '', quantidade: 1, valor_unit: '' }); paintItens(); const ult = $$('.it-venda select', box).pop(); if (ult) ult.focus(); return; }
+      const rm = e.target.closest('[data-rm]');
+      if (rm) { s.itens.splice(+rm.closest('[data-i]').dataset.i, 1); paintItens(); return; }
+      if (e.target.closest('[data-simples]')) { close(); Lanc.form(Object.assign({}, inicial || {}, { tipo: 'entrada', _simples: true, parcelado: true })); return; }
+      const del = e.target.closest('[data-del]'), save = e.target.closest('[data-save]');
+      if (del && await UI.confirm(`Excluir esta venda inteira (${rows.length} produto${rows.length > 1 ? 's' : ''}${s.entrega ? ' e a taxa de entrega' : ''})?`))
+        UI.busy(del, async () => { await API.call('lancamentos.remove_pedido', { pedido_id: s.pedido_id }); close(); UI.toast('Venda excluída'); App.refresh(); }, 'Excluindo…');
+      if (save) UI.busy(save, async () => {
+        if (!s.status) { const w = el('v-status-w'); w.classList.add('need'); w.scrollIntoView({ block: 'center', behavior: 'smooth' }); throw new Error(`Selecione se está ${rotSituacao('entrada').pago} ou ${rotSituacao('entrada').aberto}.`); }
+        let contato_id = '', contato_nome = '', salvarC = false;
+        if (csel === OUTRO) {
+          contato_nome = el('v-cnome').value.trim();
+          const ex = contato_nome && Store.contatos.find(c => norm(c.nome) === norm(contato_nome));
+          if (ex) { contato_id = ex.id; contato_nome = ex.nome; salvarC = !ex.cliente; }
+          else if (contato_nome && contato_nome !== s.contato_nome) {
+            const r = await UI.confirm(`Deseja salvar “${contato_nome}” nos contatos como cliente?`, { title: 'Adicionar aos contatos?', yes: 'Salvar nos contatos', no: 'Só nesta venda', danger: false });
+            if (r === null) return; salvarC = r;
+          }
+        } else if (csel) { const c = Store.contatos.find(x => x.id === csel); contato_id = csel; contato_nome = c ? c.nome : ''; }
+        if (exigido() && !contato_nome) throw new Error('Informe o cliente (regra definida em Ajustes).');
+        const itens = []; const novos = [];
+        for (const it of s.itens) {
+          const nome = it.item_id ? (Store.catalogo.find(c => c.id === it.item_id) || {}).nome : String(it.descricao || '').trim();
+          if (!nome) throw new Error('Selecione ou digite o nome de cada produto.');
+          if (!(Number(it.quantidade) > 0)) throw new Error(`Informe a quantidade de “${nome}”.`);
+          if (!(Number(it.valor_unit) > 0)) throw new Error(`Informe o valor de “${nome}”.`);
+          let item_id = it.item_id;
+          if (!item_id) { const ig = Store.catalogo.find(c => c.tipo === 'entrada' && norm(c.nome) === norm(nome)); if (ig) item_id = ig.id; else novos.push(nome); }
+          itens.push({ id: it.id, item_id, descricao: nome, quantidade: Number(it.quantidade), valor_unit: Number(it.valor_unit), salvar_catalogo: false });
+        }
+        let salvarCat = false;
+        if (novos.length) {
+          const r = await UI.confirm(`Deseja salvar ${novos.length > 1 ? novos.length + ' produtos novos' : '“' + novos[0] + '”'} no catálogo para agilizar as próximas vendas?`,
+            { title: 'Adicionar ao catálogo?', yes: 'Salvar no catálogo', no: 'Só nesta venda', danger: false });
+          if (r === null) return; salvarCat = r;
+        }
+        if (salvarCat) itens.forEach(it => { if (!it.item_id) it.salvar_catalogo = true; });
+        const entrega = el('v-entrega').checked ? parseMoney(el('v-entv').value) : 0;
+        if (el('v-entrega').checked && !(entrega > 0)) throw new Error('Informe o valor da taxa de entrega.');
+        await API.call('lancamentos.save_pedido', { tipo: 'entrada', pedido_id: s.pedido_id, itens, status: s.status, forma: el('v-forma').value, data: el('v-data').value,
+          vencimento: s.status === 'pendente' ? el('v-venc').value : '', data_pagamento: s.status === 'pago' ? el('v-pgto').value : '', categoria_id: el('v-cat').value,
+          contato_id, contato_nome, salvar_contato: salvarC, entrega_valor: entrega || '' });
+        if (entrega) Store.categorias = await API.call('categorias.list');
+        if (salvarCat) Store.catalogo = await API.call('catalogo.list');
+        if (salvarC) Store.contatos = await API.call('contatos.list');
+        close(); UI.toast(`Venda salva · ${itens.length} produto${itens.length > 1 ? 's' : ''}`); App.refresh();
+      });
+    });
+  });
+}
+
 const Lanc = {
+  /** Abre a venda inteira (se o lançamento é de uma venda com vários produtos) ou o lançamento simples. */
+  abrir(row, pool) { if (row && row.pedido_id) vendaForm((pool || []).filter(x => x.pedido_id === row.pedido_id)); else Lanc.form(row); },
   tipo: '', situacao: '', busca: '', soEntregas: false,
   /** Dar baixa: pergunta a data do pagamento (dia em que o dinheiro saiu/entrou) e a forma usada. */
   baixa(item) {
@@ -159,6 +320,7 @@ const Lanc = {
 
       repaintSeg = bindSeg(box, s, f => {
         if (f === 'tipo') {
+          if (s.tipo === 'entrada' && !s.id && !s._simples) { const ini = { data: el('f-data').value, forma: el('f-forma').value }; close(); vendaForm([], ini); return; }   // venda nova = produtos + quantidade
           s.item_id = ''; el('f-desc').value = ''; sel = itens().length ? '' : OUTRO; lastAuto = '';
           s.contato_id = ''; csel = ''; el('f-cnome').value = '';
           fillItens(); fillCats();
@@ -289,22 +451,30 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
       const quando = l.status === 'pendente' ? (() => { const i = vencInfo(dt, hoje); return `<span class="due ${i.cls}">${i.texto}</span>`; })() : (e ? 'Recebido ' : 'Pago ') + fmtDate(l.data_pagamento || dt);
       const partes = [esc(c.nome), quando, l.forma ? formaCurta(l.forma) : '', l.contato_nome ? esc(l.contato_nome) : ''].filter(Boolean).join(' · ');
       const taxa = Number(l.taxa) > 0, total = Number(l.valor) + Number(l.taxa || 0);
+      if (l._pedido) return `
+      <button class="item pedido" data-id="${l.id}"><span class="dot" style="--c:${esc(c.cor)}">${ico('up')}</span>
+        <span class="grow"><b>${esc(l.contato_nome || 'Venda')} <i class="chip">Venda #${esc(String(l.pedido_num || ''))}</i></b>
+          <small>${l.itens.length} produto${l.itens.length > 1 ? 's' : ''} · ${quando}${l.forma ? ' · ' + formaCurta(l.forma) : ''}${l.status === 'pendente' ? ` <i class="chip warn">${rotSituacao(l.tipo).aberto}</i>` : ''}</small>
+          <span class="sub">${l.itens.map(i => `<span class="l"><span>${esc(qtdFmt(i.quantidade))}× ${esc(i.descricao)}</span><span>${brl(i.valor)}</span></span>`).join('')}${taxa ? `<span class="l entrega"><span>Taxa de entrega</span><span>${brl(l.taxa)}</span></span>` : ''}</span></span>
+        <b class="pos">+${brl(total)}</b></button>`;
+      const vendaChip = l.pedido_id ? ` <i class="chip">Venda #${esc(String(l.pedido_num || ''))}</i>` : '', qtd = l.pedido_id && l.quantidade ? esc(qtdFmt(l.quantidade)) + '× ' : '';
       return `
       <button class="item" data-id="${l.id}"><span class="dot" style="--c:${esc(c.cor)}">${ico(e ? 'up' : 'down')}</span>
-        <span class="grow"><b>${esc(l.descricao || c.nome)}${l.parcelas ? ` <i class="chip">${l.parcela}/${l.parcelas}</i>` : ''}</b><small>${partes}${l.status === 'pendente' ? ` <i class="chip warn">${rotSituacao(l.tipo).aberto}</i>` : ''}</small>${taxa ? `<small class="entrega">inclui entrega ${brl(l.taxa)}</small>` : l._soEntrega ? '<small class="entrega">Taxa de entrega</small>' : ''}</span>
+        <span class="grow"><b>${qtd}${esc(l.descricao || c.nome)}${l.parcelas ? ` <i class="chip">${l.parcela}/${l.parcelas}</i>` : ''}</b><small>${partes}${l.status === 'pendente' ? ` <i class="chip warn">${rotSituacao(l.tipo).aberto}</i>` : ''}${vendaChip}</small>${taxa ? `<small class="entrega">inclui entrega ${brl(l.taxa)}</small>` : l._soEntrega ? '<small class="entrega">Taxa de entrega</small>' : ''}</span>
         <b class="${e ? 'pos' : 'neg'}">${e ? '+' : '−'}${brl(total)}</b></button>`; };
     const sinal = n => (n > 0 ? '+' : n < 0 ? '−' : '') + brl(Math.abs(n));
     const pinta = () => {
-      const vis = Lanc.soEntregas ? lancSoEntregas(rows) : rows, t = lancTotais(vis), so = Lanc.tipo;
+      const vis = Lanc.soEntregas ? lancSoEntregas(rows) : rows, t = lancTotais(vis), so = Lanc.tipo, agrupa = !Lanc.busca && !Lanc.soEntregas;
+      const un = Lanc.busca ? vis.reduce((n, r) => n + (r.tipo === 'entrada' && !r.venda_id && r.pedido_id ? Number(r.quantidade) || 0 : 0), 0) : 0;
       totalBox.hidden = !vis.length;
-      totalBox.innerHTML = `<small>${Lanc.soEntregas ? "Total de entregas" : "Total filtrado"} · ${t.n} lançamento${t.n === 1 ? '' : 's'}</small><div class="tot-row">${so !== 'saida' ? `<span>Entradas<b class="pos">${brl(t.entradas)}</b></span>` : ''}${so !== 'entrada' ? `<span>Saídas<b class="neg">${brl(t.saidas)}</b></span>` : ''}${so === '' ? `<span>Saldo<b class="${t.saldo < 0 ? 'neg' : 'pos'}">${sinal(t.saldo)}</b></span>` : ''}</div>`;
-      list.innerHTML = vis.length ? lancGrupos(vis).map(g => `<div class="dia"><span>${diaCurto(g.data)}</span><b class="${g.totais.saldo < 0 ? 'neg' : 'pos'}">${so === 'entrada' ? brl(g.totais.entradas) : so === 'saida' ? brl(g.totais.saidas) : sinal(g.totais.saldo)}</b></div>` + g.itens.map(itemHtml).join('')).join('')
+      totalBox.innerHTML = `<small>${Lanc.soEntregas ? "Total de entregas" : "Total filtrado"} · ${t.n} lançamento${t.n === 1 ? '' : 's'}${un ? ` · ${qtdFmt(Math.round(un * 1000) / 1000)} un.` : ''}</small><div class="tot-row">${so !== 'saida' ? `<span>Entradas<b class="pos">${brl(t.entradas)}</b></span>` : ''}${so !== 'entrada' ? `<span>Saídas<b class="neg">${brl(t.saidas)}</b></span>` : ''}${so === '' ? `<span>Saldo<b class="${t.saldo < 0 ? 'neg' : 'pos'}">${sinal(t.saldo)}</b></span>` : ''}</div>`;
+      list.innerHTML = vis.length ? lancGrupos(vis).map(g => `<div class="dia"><span>${diaCurto(g.data)}</span><b class="${g.totais.saldo < 0 ? 'neg' : 'pos'}">${so === 'entrada' ? brl(g.totais.entradas) : so === 'saida' ? brl(g.totais.saidas) : sinal(g.totais.saldo)}</b></div>` + (agrupa ? lancPedidos(g.itens) : g.itens).map(itemHtml).join('')).join('')
       : `<div class="empty">${Lanc.busca || Lanc.soEntregas ? 'Nada encontrado com esse filtro.' : soPend ? 'Nenhuma conta em aberto.' : 'Nenhum lançamento neste período.<br>Toque em + para registrar o primeiro.'}</div>`; };
     v.append(totalBox);
     pinta();
     $('#l-busca', v).oninput = ev => { Lanc.busca = ev.target.value; rows = lancFiltra(base, Lanc.busca, Lanc.soEntregas); pinta(); };
     $('[data-entregas]', v).onclick = () => { Lanc.soEntregas = !Lanc.soEntregas; App.refresh(); };
-    list.onclick = ev => { const b = ev.target.closest('.item'); if (b) Lanc.form(rows.find(r => r.id === b.dataset.id)); };
+    list.onclick = ev => { const b = ev.target.closest('.item'); if (b) Lanc.abrir(rows.find(r => r.id === b.dataset.id), base); };
     v.append(list);
   }
 });

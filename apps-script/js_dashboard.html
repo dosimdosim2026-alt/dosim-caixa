@@ -111,6 +111,10 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
         return `<div class="fech"><span>${MESES[+s.mes.slice(5) - 1]}</span><span class="pos">${s.entradas ? fmtTab(s.entradas) : '—'}</span><span class="neg">${s.saidas ? fmtTab(s.saidas) : '—'}</span><b class="${sd < 0 ? 'neg' : ''}">${vazio ? '—' : fmtTab(sd)}</b></div>`; }).join('')}
       <div class="fech fech-t"><b>Ano</b><b class="pos">${fmtTab(d.entradas)}</b><b class="neg">${fmtTab(d.saidas)}</b><b class="${d.saldo < 0 ? 'neg' : ''}">${fmtTab(d.saldo)}</b></div></div>` : '';
 
+    const rk = d.ranking || [], maxU = Math.max(1, ...rk.map(x => x.unidades));
+    const ranking = `<div class="card" style="margin-top:12px"><h3>Produtos mais vendidos</h3>${rk.length ? rk.map((x, i) =>
+      `<div class="cat-row"><span class="nm">${i + 1}º ${esc(x.nome)}</span><span>${esc(qtdFmt(x.unidades))} un. · ${brl(x.valor)}</span></div><div class="bar" style="--c:var(--primary)"><i style="width:${x.unidades / maxU * 100}%"></i></div>`).join('')
+      : `<div class="empty">Nenhuma venda de produto neste ${{ dia: 'dia', mes: 'mês', ano: 'ano' }[p]}.</div>`}<small>Pela data da venda.</small></div>`;
     v.append(h(`<div>
       <div class="kpis">
         <div class="card kpi hero"><span>Saldo ${de}</span><b>${brl(d.saldo)}</b></div>
@@ -125,18 +129,18 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
           <div class="chart-wrap"></div>
           <div class="row" style="gap:16px;margin-top:6px"><small><b class="pos">●</b> Entradas</small><small><b class="neg">●</b> Saídas</small></div></div>
         <div class="card"><h3>Maiores saídas</h3>${cats}</div>
-      </div>${mov}${tabela}${pend}</div>`));
+      </div>${mov}${tabela}${ranking}${pend}</div>`));
 
     const radar = $('#radar', v), todos = [...d.contasPagar.itens, ...d.contasReceber.itens];
     radar.addEventListener('click', e => {
       const t = e.target.closest('[data-radar]'), b = e.target.closest('[data-baixa]'), ed = e.target.closest('[data-edit]'), all = e.target.closest('[data-all]');
       if (t) { Radar.tipo = t.dataset.radar; radar.innerHTML = radarHtml(d, hoje); }
-      if (ed) Lanc.form(todos.find(i => i.id === ed.dataset.edit));
+      if (ed) Lanc.abrir(todos.find(i => i.id === ed.dataset.edit), todos);
       if (all) { Lanc.tipo = Radar.tipo; Lanc.situacao = 'pendente'; App.go('lancamentos'); }
       if (b) Lanc.baixa(todos.find(i => i.id === b.dataset.baixa));         // pergunta a data do pagamento e a forma
     });
     const movEl = $('#mov', v);
-    if (movEl) movEl.addEventListener('click', e => { const ed = e.target.closest('[data-edit]'); if (ed) Lanc.form(d.movimentos.find(i => i.id === ed.dataset.edit)); });
+    if (movEl) movEl.addEventListener('click', e => { const ed = e.target.closest('[data-edit]'); if (ed) Lanc.abrir(d.movimentos.find(i => i.id === ed.dataset.edit), d.movimentos); });
     const w = $('.chart-wrap', v); draw(w);
     if (window.ResizeObserver) new ResizeObserver(() => draw(w)).observe(w);
   }

@@ -2,7 +2,7 @@
 const SCHEMAS = {
   categorias:  ['id', 'nome', 'tipo', 'cor', 'ativo', 'criado_em'],
   // Novas colunas entram SEMPRE no fim: abas já existentes são migradas automaticamente.
-  lancamentos: ['id', 'data', 'tipo', 'categoria_id', 'descricao', 'valor', 'status', 'criado_em', 'forma', 'item_id', 'contato_id', 'contato_nome', 'vencimento', 'parcela', 'parcelas', 'grupo_id', 'data_pagamento', 'venda_id'],
+  lancamentos: ['id', 'data', 'tipo', 'categoria_id', 'descricao', 'valor', 'status', 'criado_em', 'forma', 'item_id', 'contato_id', 'contato_nome', 'vencimento', 'parcela', 'parcelas', 'grupo_id', 'data_pagamento', 'venda_id', 'quantidade', 'valor_unit', 'pedido_id', 'pedido_num'],
   catalogo:    ['id', 'tipo', 'nome', 'categoria_id', 'preco', 'ativo', 'criado_em'],
   contatos:    ['id', 'nome', 'telefone', 'obs', 'cliente', 'fornecedor', 'ativo', 'criado_em'],
   config:      ['chave', 'val']
