@@ -95,10 +95,10 @@ function exigirContato_(d, nome) {
 function lancamentosRoutes_() {
   const crud = makeCrud_('lancamentos', {
     validate: validarLancamento_,
-    // O mês segue a data de caixa (vencimento, se houver): cada parcela aparece no mês em que vence.
+    // O mês segue a data de caixa (vencimento, se houver); com por:'venda' (tela Lançamentos) segue a data da venda.
     filter: function (rows, p) {
       return rows.filter(function (r) {
-        return (!p.mes || String(dataCaixa_(r)).indexOf(p.mes) === 0) && (!p.tipo || r.tipo === p.tipo) && (!p.status || r.status === p.status);
+        return (!p.mes || String(p.por === 'venda' ? r.data : dataCaixa_(r)).indexOf(p.mes) === 0) && (!p.tipo || r.tipo === p.tipo) && (!p.status || r.status === p.status);
       });
     },
     sort: function (a, b) { return String(dataCaixa_(b)).localeCompare(String(dataCaixa_(a))); }
@@ -107,7 +107,8 @@ function lancamentosRoutes_() {
 
   routes['lancamentos.list'] = function (p) {
     const rows = agruparTaxas_(crud.list(p));
-    if (p.ordem === 'asc') rows.sort(function (a, b) { return String(dataCaixa_(a)).localeCompare(String(dataCaixa_(b))); });
+    if (p.por === 'venda') rows.sort(function (a, b) { return String(b.data).localeCompare(String(a.data)); });
+    else if (p.ordem === 'asc') rows.sort(function (a, b) { return String(dataCaixa_(a)).localeCompare(String(dataCaixa_(b))); });
     return rows;
   };
 

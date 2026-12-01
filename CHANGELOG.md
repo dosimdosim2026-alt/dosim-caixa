@@ -3,6 +3,14 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.10.0] - 2026-11-30
+
+### Novidades
+- **Situação obrigatória:** ao criar um lançamento, **Recebido/A receber** (ou **Pago/A pagar**) vem **sem nenhuma opção marcada**. Salvar sem escolher mostra o aviso "Selecione se está …" e destaca o seletor em vermelho. Parcelado continua automaticamente "em aberto". Ao editar, a situação que já estava salva é mantida.
+- **Lista pela data da venda:** na tela Lançamentos, o mês, a ordem e os grupos por dia seguem a **data da venda/compra**, não o vencimento. Venda de 30/11 com vencimento em 04/12 aparece em **30/11**. O vencimento continua visível no cartão ("Vence em…") e nas contas a pagar/receber do Painel. O campo agora se chama **Data da venda** (entrada) / **Data da compra** (saída).
+- O Painel (fechamento) continua em **regime de caixa** (pago = data do pagamento; em aberto = vencimento), como antes.
+- Só o app muda para o usuário; o servidor ganhou o parâmetro `por: 'venda'` em `lancamentos.list` (`minServidor` passou a 1.10.0: **publique o Apps Script antes do app**, o `publicar.ps1` já faz nessa ordem). Testes: `tests/backend/lista-por-venda.test.js`, `tests/static/situacao-obrigatoria.test.js`.
+
 ## [1.9.0] - 2026-11-29
 
 ### Novidades

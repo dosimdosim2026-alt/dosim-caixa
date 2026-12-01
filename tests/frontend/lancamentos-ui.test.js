@@ -58,9 +58,9 @@ describe('Lançamentos — total filtrado e subtotal por dia', () => {
     assert.equal(t.entradas, 300.1); assert.equal(t.saidas, 180.2); assert.equal(t.saldo, 119.9); assert.equal(t.n, 4);
   });
   test('lista vazia: tudo zero', () => assert.deepEqual(J('lancTotais([])'), { entradas: 0, saidas: 0, saldo: 0, n: 0 }));
-  test('grupos por dia de caixa (pago = dia do pagamento; pendente = vencimento), na ordem recebida, com subtotal', () => {
+  test('grupos pelo dia da venda (não pelo vencimento nem pelo pagamento), na ordem recebida, com subtotal', () => {
     const g = J(`lancGrupos(${JSON.stringify(lista)})`);
-    assert.deepEqual(g.map(x => x.data), ['2026-11-27', '2026-11-26', '2026-11-30']);
+    assert.deepEqual(g.map(x => x.data), ['2026-11-27', '2026-11-25', '2026-11-20']);
     assert.equal(g[0].totais.saldo, 135.1); assert.equal(g[1].totais.saldo, -180.2); assert.equal(g[2].itens.length, 1);
   });
   test('a tela mostra o "Total filtrado" e o cabeçalho de cada dia', () => {

@@ -23,11 +23,11 @@ function lancTotais(rows) {
 function lancSoEntregas(rows) {
   return rows.filter(temEntrega).map(r => Number(r.taxa) > 0 ? { ...r, valor: Number(r.taxa), taxa: 0, _soEntrega: true } : r);
 }
-/** Agrupa por dia de caixa (pago = dia do pagamento; em aberto = vencimento), mantendo a ordem da lista, com subtotal do dia. */
+/** Agrupa pelo dia da venda/compra (a data do lançamento, não o vencimento), mantendo a ordem da lista, com subtotal do dia. */
 function lancGrupos(rows) {
   const out = [], idx = {};
   rows.forEach(r => {
-    const d = r.status === 'pendente' ? (r.vencimento || r.data) : (r.data_pagamento || r.data);
+    const d = r.data;
     if (!(d in idx)) { idx[d] = out.length; out.push({ data: d, itens: [] }); }
     out[idx[d]].itens.push(r);
   });
@@ -52,7 +52,7 @@ const Lanc = {
     });
   },
   form(item) {
-    const s = Object.assign({ tipo: 'saida', data: today(), status: 'pago', valor: '', descricao: '', categoria_id: '', forma: 'pix', item_id: '', contato_id: '', contato_nome: '',
+    const s = Object.assign({ tipo: 'saida', data: today(), status: '', valor: '', descricao: '', categoria_id: '', forma: 'pix', item_id: '', contato_id: '', contato_nome: '',
       vencimento: '', data_pagamento: '', parcelado: false, nparc: 3, primeira_paga: false }, item || {});
     const original = s.descricao, originalContato = s.contato_nome, originalStatus = s.status, OUTRO = '__outro';
     const regra = Store.config.contato_regra || 'opcional';
@@ -76,7 +76,7 @@ const Lanc = {
       <label id="f-man-w" hidden><span id="f-desc-l">Descrição</span><input id="f-desc" maxlength="200" autocomplete="off"></label>
       <label><span id="f-cont-l"></span><select id="f-cont"></select></label>
       <label id="f-cman-w" hidden><span id="f-cnome-l"></span><input id="f-cnome" maxlength="80" autocomplete="off"></label>
-      <div class="two"><label>Data do lançamento<input id="f-data" type="date"></label><label>Categoria<select id="f-cat"></select></label></div>
+      <div class="two"><label><span id="f-data-l">Data do lançamento</span><input id="f-data" type="date"></label><label>Categoria<select id="f-cat"></select></label></div>
       <label id="f-venc-w" hidden><span id="f-venc-l">Vencimento</span><input id="f-venc" type="date"></label>
       <label id="f-pgto-w" hidden><span id="f-pgto-l">Data do pagamento</span><input id="f-pgto" type="date"></label>
       ${s.id ? '' : `<label class="chk"><input type="checkbox" id="f-parcelado"> Parcelar (gera as parcelas automaticamente)</label>
@@ -121,6 +121,7 @@ const Lanc = {
         el('f-desc').placeholder = ent() ? 'Ex.: Corte e escova' : 'Ex.: Gasolina';
         el('f-cont-l').textContent = (ent() ? 'Cliente' : 'Fornecedor') + (exigido() ? '' : ' (opcional)');
         el('f-cnome-l').textContent = 'Nome do ' + papel();
+        el('f-data-l').textContent = ent() ? 'Data da venda' : 'Data da compra';
         el('f-forma-l').textContent = ent() ? 'Forma de recebimento' : 'Forma de pagamento';
         const rs = rotSituacao(s.tipo); $$('#f-status-w button', box).forEach(b => b.textContent = b.dataset.v === 'pago' ? rs.pago : rs.aberto);
       };
@@ -162,6 +163,7 @@ const Lanc = {
           s.contato_id = ''; csel = ''; el('f-cnome').value = '';
           fillItens(); fillCats();
         }
+        if (f === 'status') el('f-status-w').classList.remove('need');
         labels(); fillContatos(); parcelas(); // o status "pendente" pode tornar o contato obrigatório e pedir vencimento
       });
       labels(); fillItens(); fillCats(); fillContatos(); parcelas();
@@ -242,6 +244,10 @@ const Lanc = {
           const entrega = el('f-entrega') && el('f-entrega').checked ? parseMoney(el('f-entv').value) : 0;
           if (el('f-entrega') && el('f-entrega').checked && !(entrega > 0)) throw new Error('Informe o valor da taxa de entrega.');
 
+          if (!s.parcelado && !s.status) {   // nada vem marcado: quem lança precisa escolher, para não salvar errado
+            const w = el('f-status-w'); w.classList.add('need'); w.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            throw new Error(`Selecione se está ${rotSituacao(s.tipo).pago} ou ${rotSituacao(s.tipo).aberto}.`);
+          }
           await API.call('lancamentos.save', { id: s.id, tipo: s.tipo, status: s.status, valor: parseMoney(el('f-valor').value),
             descricao, item_id, salvar_catalogo: salvar, contato_id, contato_nome, salvar_contato: salvarC,
             data: el('f-data').value, vencimento: venc, data_pagamento: !el('f-pgto-w').hidden ? el('f-pgto').value : '', categoria_id: el('f-cat').value, forma: el('f-forma').value,
@@ -268,7 +274,7 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
     v.append(h(`<div class="head"><div><h1>Lançamentos</h1><small>${soPend ? 'Contas em aberto, do vencimento mais próximo ao mais distante' : 'Entradas e saídas do período'}</small></div></div>`));
     if (!soPend) v.append(monthBar(() => App.refresh()));
     // Contagens dos chips: Todas/Realizadas = mês; Pendentes = todas as contas em aberto (é o que a lista mostra)
-    const [doMes, abertas] = await Promise.all([API.call('lancamentos.list', { mes: Store.mes, tipo: Lanc.tipo }), API.call('lancamentos.list', { tipo: Lanc.tipo, status: 'pendente', ordem: 'asc' })]);
+    const [doMes, abertas] = await Promise.all([API.call('lancamentos.list', { mes: Store.mes, tipo: Lanc.tipo, por: 'venda' }), API.call('lancamentos.list', { tipo: Lanc.tipo, status: 'pendente', por: 'venda' })]);
     v.append(h(`<div class="tabs" data-f="tipo"><button data-v="">Tudo</button><button data-v="entrada">Entradas</button><button data-v="saida">Saídas</button></div>`));
     const rs = rotSituacao(Lanc.tipo);
     v.append(h(`<div class="chips" data-f="situacao"><button data-v="">Todas ${doMes.length}</button><button data-v="pendente">${rs.aberto} ${abertas.length}</button><button data-v="pago">${rs.chipPago} ${doMes.filter(r => r.status === 'pago').length}</button></div>`));
