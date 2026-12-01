@@ -3,6 +3,17 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.12.0] - 2026-12-01
+
+### Novidades
+- **Nova venda — busca de produto enquanto digita:** em cada linha de produto há um campo de busca com sugestões filtradas na hora (sem acento e sem diferenciar maiúscula; quem começa com o texto aparece primeiro). Funciona com centenas de produtos, sem lista rolável gigante. Ao tocar numa sugestão, preenche nome e preço e vai para a quantidade. Se o texto não existe no catálogo, é usado como produto novo (com a pergunta de salvar no catálogo).
+- **Painel — "Vendido × recebido":** barra com o total **vendido** no período (recebido + a receber), quanto já foi **recebido** (valor e %) e o **a receber**. É pela **data da venda**, então mostra o quanto do que foi vendido já virou dinheiro, mesmo que o recebimento caia em outro mês. As Entradas/Saídas e o gráfico em linhas continuam em regime de caixa.
+
+### Correções
+- **Pendências por contato (celular):** nome comprido empurrava o valor para fora do cartão. Agora o nome quebra em mais de uma linha e o valor fica sempre visível.
+- **Nova venda:** a categoria "Taxa de entrega" (automática) não aparece mais como opção de categoria dos produtos.
+- Servidor: `dashboard.summary` devolve `vendas` (`minServidor` = 1.12.0: publique o Apps Script antes do app; o `publicar.ps1` já faz nessa ordem). Testes: `tests/backend/vendido-recebido.test.js`, `tests/static/busca-produto-e-pend.test.js`, `tests/frontend/venda.test.js`.
+
 ## [1.11.0] - 2026-11-30
 
 ### Novidades

@@ -54,3 +54,12 @@ describe('Venda com vários produtos — telas', () => {
   test('Painel mostra o ranking dos produtos mais vendidos', () => { assert.match(dash, /Produtos mais vendidos/); assert.match(dash, /d\.ranking/); });
   test('o lançamento simples continua acessível (parcelado/saída) sem voltar para a venda', () => assert.match(src, /_simples/));
 });
+
+describe('Busca de produto enquanto digita', () => {
+  const cat = [{ nome: 'Bolo de cenoura' }, { nome: 'Brigadeiro (cento)' }, { nome: 'Pão de mel' }, { nome: 'Cenoura crua' }];
+  const f = t => J(`filtraProdutos(${JSON.stringify(cat)}, ${JSON.stringify(t)}).map(c => c.nome)`);
+  test('sem texto lista todos em ordem alfabética', () => assert.deepEqual(f(''), ['Bolo de cenoura', 'Brigadeiro (cento)', 'Cenoura crua', 'Pão de mel']));
+  test('filtra por trecho, sem acento e sem diferenciar maiúscula; quem começa com o texto vem primeiro', () => {
+    assert.deepEqual(f('CENOURA'), ['Cenoura crua', 'Bolo de cenoura']); assert.deepEqual(f('pao'), ['Pão de mel']); assert.deepEqual(f('xyz'), []);
+  });
+});

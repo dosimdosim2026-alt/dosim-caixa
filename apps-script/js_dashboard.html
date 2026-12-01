@@ -112,6 +112,11 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
       <div class="fech fech-t"><b>Ano</b><b class="pos">${fmtTab(d.entradas)}</b><b class="neg">${fmtTab(d.saidas)}</b><b class="${d.saldo < 0 ? 'neg' : ''}">${fmtTab(d.saldo)}</b></div></div>` : '';
 
     const rk = d.ranking || [], maxU = Math.max(1, ...rk.map(x => x.unidades));
+    const vd = d.vendas || { vendido: 0, recebido: 0, aReceber: 0, pct: 0 };
+    const vendido = `<div class="card" style="margin-bottom:12px"><h3>Vendido × recebido</h3>${vd.vendido ? `
+      <div class="vr-bar" role="img" aria-label="${vd.pct}% recebido"><i class="r" style="width:${vd.pct}%"></i><i class="a" style="width:${100 - vd.pct}%"></i></div>
+      <div class="vr-leg"><span><small>Vendido</small><b>${brl(vd.vendido)}</b></span><span><small class="pos">● Recebido · ${String(vd.pct).replace('.', ',')}%</small><b>${brl(vd.recebido)}</b></span><span><small style="color:#b45309">● A receber</small><b>${brl(vd.aReceber)}</b></span></div>`
+      : `<div class="empty">Nenhuma venda neste ${{ dia: 'dia', mes: 'mês', ano: 'ano' }[p]}.</div>`}<small>Pela data da venda: inclui o que foi vendido no período, mesmo que o recebimento caia em outro mês.</small></div>`;
     const ranking = `<div class="card" style="margin-top:12px"><h3>Produtos mais vendidos</h3>${rk.length ? rk.map((x, i) =>
       `<div class="cat-row"><span class="nm">${i + 1}º ${esc(x.nome)}</span><span>${esc(qtdFmt(x.unidades))} un. · ${brl(x.valor)}</span></div><div class="bar" style="--c:var(--primary)"><i style="width:${x.unidades / maxU * 100}%"></i></div>`).join('')
       : `<div class="empty">Nenhuma venda de produto neste ${{ dia: 'dia', mes: 'mês', ano: 'ano' }[p]}.</div>`}<small>Pela data da venda.</small></div>`;
@@ -123,6 +128,7 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
         <div class="card kpi wide"><span>${ico('clock')} A pagar (em aberto)</span><b class="neg">${brl(d.contasPagar.total)}</b>
           <small>${d.contasPagar.vencidas.qtd ? `<span class="neg">${d.contasPagar.vencidas.qtd} vencida${d.contasPagar.vencidas.qtd > 1 ? 's' : ''} · ${brl(d.contasPagar.vencidas.total)}</span>` : 'Nenhuma vencida'} · A receber ${brl(d.contasReceber.total)}</small></div>
       </div>
+      ${vendido}
       <div class="card" id="radar" style="margin-bottom:12px">${radarHtml(d, hoje)}</div>
       <div class="grid2">
         <div class="card"><h3>${titulo}</h3>

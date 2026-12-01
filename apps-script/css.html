@@ -152,6 +152,10 @@ svg.chart text.v{font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--
 .fech>:nth-child(n+2){text-align:right}.fech-h{border-top:0;color:var(--muted);font-weight:600;font-size:12px}.fech-t{border-top:2px solid var(--border);font-size:14px}
 .pend{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--border)}
 .pend:first-of-type{border-top:0}
+.pend .grow{flex:1;min-width:0}.pend .grow b,.pend .grow small{white-space:normal;overflow-wrap:anywhere;display:inline}.pend>b{flex:none;white-space:nowrap}
+.vr-bar{display:flex;height:14px;border-radius:8px;overflow:hidden;background:var(--border);margin:10px 0 8px}.vr-bar i{display:block;height:100%}.vr-bar .r{background:var(--in)}.vr-bar .a{background:#f5a524}
+.vr-leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}.vr-leg b{display:block;font-size:16px}
+.sugest{max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:12px;background:var(--surface);margin-top:-2px;box-shadow:0 8px 20px #0002}.sugest button{display:block;width:100%;text-align:left;padding:11px 12px;border:0;border-top:1px solid var(--border);background:transparent;font-size:14px;color:inherit;cursor:pointer}.sugest button:first-child{border-top:0}.sugest small{color:var(--muted);display:block}
 
 /* Modal / bottom sheet */
 .ov{position:fixed;inset:0;z-index:50;background:rgba(8,12,22,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .2s}

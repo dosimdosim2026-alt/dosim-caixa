@@ -17,6 +17,17 @@ function rankingProdutos_(rows, ref) {
     .sort(function (a, b) { return b.unidades - a.unidades || b.valor - a.valor; }).slice(0, 10);
 }
 
+/** Vendido × recebido do período (pela data da venda): vendido = toda entrada vendida (com a taxa de entrega); recebido = a parte já paga. */
+function vendidoRecebido_(rows, ref) {
+  let vendido = 0, recebido = 0;
+  rows.forEach(function (r) {
+    if (r.tipo !== 'entrada' || String(r.data).indexOf(ref) !== 0) return;
+    vendido += Number(r.valor); if (r.status === 'pago') recebido += Number(r.valor);
+  });
+  const a = function (n) { return Math.round(n * 100) / 100; };
+  return { vendido: a(vendido), recebido: a(recebido), aReceber: a(vendido - recebido), pct: vendido > 0 ? Math.round(recebido / vendido * 1000) / 10 : 0 };
+}
+
 function dashboardRoutes_() {
   return {
     'dashboard.summary': function (p) {
@@ -93,7 +104,7 @@ function dashboardRoutes_() {
         porContato: porContato, entradas: arred(entradas), saidas: arred(saidas), saldo: arred(entradas - saidas),
         aReceber: sum(cur, 'entrada', 'pendente'), aPagar: sum(cur, 'saida', 'pendente'),
         porCategoria: porCategoria, serie: serie,
-        ranking: rankingProdutos_(all, ref)
+        ranking: rankingProdutos_(all, ref), vendas: vendidoRecebido_(all, ref)
       };
       if (periodo === 'dia') {                              // fechamento do dia: tudo que foi pago/recebido nele
         out.movimentos = agruparTaxas_(cur.filter(function (r) { return r.status === 'pago'; }))

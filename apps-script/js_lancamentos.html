@@ -34,6 +34,12 @@ function lancGrupos(rows) {
   out.forEach(g => g.totais = lancTotais(g.itens));
   return out;
 }
+/** Produtos do catálogo que combinam com o texto (sem acento/maiúscula); quem começa com o texto vem primeiro. */
+function filtraProdutos(catalogo, texto) {
+  const q = norm(texto);
+  return catalogo.filter(c => !q || norm(c.nome).includes(q))
+    .sort((a, b) => (norm(b.nome).startsWith(q) - norm(a.nome).startsWith(q)) || String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
+}
 const qtdFmt = n => String(Number(n) > 0 ? Number(n) : 1).replace('.', ',');
 /** Totais da venda com vários produtos (centavos, sem erro de arredondamento): produtos = Σ quantidade × valor; total soma a entrega. */
 function vendaTotais(itens, entrega) {
@@ -88,7 +94,7 @@ function vendaForm(rows, inicial) {
     const el = id => $('#' + id, box), val = () => ({ itens: s.itens, entrega: el('v-entrega').checked ? parseMoney(el('v-entv').value) : 0 });
     el('v-data').value = s.data; el('v-forma').value = s.forma || 'pix'; el('v-venc').value = s.vencimento; el('v-pgto').value = s.data_pagamento; el('v-cnome').value = s.contato_nome;
     if (s.entrega > 0) { el('v-entrega').checked = true; el('v-entv').value = moneyFmt(s.entrega); }
-    el('v-cat').innerHTML = Store.categorias.filter(c => c.tipo === 'entrada' && c.ativo !== false).map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
+    el('v-cat').innerHTML = Store.categorias.filter(c => c.tipo === 'entrada' && c.ativo !== false && (c.nome !== 'Taxa de entrega' || c.id === s.categoria_id)).map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
     if (s.categoria_id) el('v-cat').value = s.categoria_id;
     const fillContatos = () => {
       el('v-cont-l').textContent = 'Cliente' + (exigido() ? '' : ' (opcional)');
@@ -102,15 +108,19 @@ function vendaForm(rows, inicial) {
       $$('[data-rm]', box).forEach(b => { b.hidden = n < 2; });
     };
     const paintItens = () => {
-      const cat = catalogo();
-      el('v-itens').innerHTML = s.itens.map((it, i) => {
-        const sel = it.item_id || (it.descricao ? OUTRO : '');
-        return `<div class="it-venda" data-i="${i}"><select data-k="item"><option value="">Selecione o produto…</option>${cat.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}<option value="${OUTRO}" ${sel === OUTRO ? 'selected' : ''}>Outro (digitar manualmente)</option></select>
-          <input data-k="desc" maxlength="200" placeholder="Nome do produto" value="${esc(it.item_id ? '' : it.descricao)}" ${sel === OUTRO ? '' : 'hidden'} autocomplete="off">
+      el('v-itens').innerHTML = s.itens.map((it, i) =>
+        `<div class="it-venda" data-i="${i}"><div class="busca-prod"><input data-k="busca" type="search" enterkeyhint="search" placeholder="Buscar produto (digite para filtrar)…" aria-label="Produto" maxlength="200" autocomplete="off" value="${esc(it.descricao)}"><div class="sugest" hidden></div></div>
           <div class="row"><input data-k="qtd" inputmode="decimal" aria-label="Quantidade" class="qtd" value="${esc(qtdFmt(it.quantidade))}"><span class="muted">×</span>
-            <input data-k="un" data-money inputmode="numeric" aria-label="Valor unitário" placeholder="R$ 0,00" value="${it.valor_unit ? moneyFmt(it.valor_unit) : ''}"><b data-sub></b><button type="button" class="ib" data-rm aria-label="Remover produto">${ico('x')}</button></div></div>`;
-      }).join('');
+            <input data-k="un" data-money inputmode="numeric" aria-label="Valor unitário" placeholder="R$ 0,00" value="${it.valor_unit ? moneyFmt(it.valor_unit) : ''}"><b data-sub></b><button type="button" class="ib" data-rm aria-label="Remover produto">${ico('x')}</button></div></div>`).join('');
       resumo();
+    };
+    /** Sugestões do catálogo enquanto digita (sem acento/maiúscula); quem começa com o texto vem primeiro. */
+    const sugere = row => {
+      const it = s.itens[+row.dataset.i], box_ = $('.sugest', row), q = norm(it.descricao), todos = catalogo();
+      const lista = filtraProdutos(todos, it.descricao).slice(0, 30);
+      box_.innerHTML = lista.length ? lista.map(c => `<button type="button" data-pick="${c.id}">${esc(c.nome)}${c.preco !== '' ? `<small>${brl(c.preco)}</small>` : ''}</button>`).join('')
+        : `<div class="muted" style="padding:10px 12px;font-size:13px">Nenhum produto igual: “${esc(it.descricao)}” será usado como produto novo.</div>`;
+      box_.hidden = !(q || todos.length) || (lista.length === 1 && norm(lista[0].nome) === q);
     };
     const mostra = () => {
       el('v-venc-w').hidden = s.status !== 'pendente'; el('v-pgto-w').hidden = s.status !== 'pago';
@@ -127,22 +137,22 @@ function vendaForm(rows, inicial) {
       const row = e.target.closest('[data-i]'); if (!row) return; const it = s.itens[+row.dataset.i], k = e.target.dataset.k;
       if (k === 'qtd') it.quantidade = parseFloat(String(e.target.value).replace(',', '.')) || 0;
       if (k === 'un') it.valor_unit = parseMoney(e.target.value);
-      if (k === 'desc') it.descricao = e.target.value;
+      if (k === 'busca') { it.descricao = e.target.value; it.item_id = ''; sugere(row); }
       resumo();
     });
-    el('v-itens').addEventListener('change', e => {
-      if (e.target.dataset.k !== 'item') return;
-      const row = e.target.closest('[data-i]'), it = s.itens[+row.dataset.i], v = e.target.value, d = $('[data-k="desc"]', row);
-      d.hidden = v !== OUTRO;
-      if (v === OUTRO) { it.item_id = ''; d.focus(); return; }
-      it.item_id = v; const c = Store.catalogo.find(x => x.id === v); it.descricao = c ? c.nome : '';
-      if (c && c.preco !== '' && !it.valor_unit) { it.valor_unit = Number(c.preco); $('[data-k="un"]', row).value = moneyFmt(c.preco); }
-      if (c && c.categoria_id && s.itens.length === 1 && Store.categorias.some(k => k.id === c.categoria_id && k.tipo === 'entrada' && k.ativo)) el('v-cat').value = c.categoria_id;
-      resumo();
+    el('v-itens').addEventListener('focusin', e => { if (e.target.dataset.k === 'busca') sugere(e.target.closest('[data-i]')); });
+    el('v-itens').addEventListener('focusout', e => { if (e.target.dataset.k === 'busca') setTimeout(() => { const b = $('.sugest', e.target.closest('[data-i]') || box); if (b) b.hidden = true; }, 180); });
+    el('v-itens').addEventListener('pointerdown', e => {
+      const b = e.target.closest('[data-pick]'); if (!b) return; e.preventDefault();
+      const row = b.closest('[data-i]'), it = s.itens[+row.dataset.i], c = Store.catalogo.find(x => x.id === b.dataset.pick); if (!c) return;
+      it.item_id = c.id; it.descricao = c.nome; $('[data-k="busca"]', row).value = c.nome; $('.sugest', row).hidden = true;
+      if (c.preco !== '' && !it.valor_unit) { it.valor_unit = Number(c.preco); $('[data-k="un"]', row).value = moneyFmt(c.preco); }
+      if (c.categoria_id && s.itens.length === 1 && Store.categorias.some(k => k.id === c.categoria_id && k.tipo === 'entrada' && k.ativo)) el('v-cat').value = c.categoria_id;
+      resumo(); $('[data-k="qtd"]', row).focus();
     });
     el('v-data').addEventListener('change', () => { if (!rows.length) { if (s.status === 'pago') el('v-pgto').value = el('v-data').value; } });
     box.addEventListener('click', async e => {
-      if (e.target.closest('[data-add]')) { s.itens.push({ item_id: '', descricao: '', quantidade: 1, valor_unit: '' }); paintItens(); const ult = $$('.it-venda select', box).pop(); if (ult) ult.focus(); return; }
+      if (e.target.closest('[data-add]')) { s.itens.push({ item_id: '', descricao: '', quantidade: 1, valor_unit: '' }); paintItens(); const ult = $$('.it-venda [data-k="busca"]', box).pop(); if (ult) ult.focus(); return; }
       const rm = e.target.closest('[data-rm]');
       if (rm) { s.itens.splice(+rm.closest('[data-i]').dataset.i, 1); paintItens(); return; }
       if (e.target.closest('[data-simples]')) { close(); Lanc.form(Object.assign({}, inicial || {}, { tipo: 'entrada', _simples: true, parcelado: true })); return; }
