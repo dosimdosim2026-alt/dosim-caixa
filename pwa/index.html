@@ -346,6 +346,11 @@ const Store = { config: {}, categorias: [], catalogo: [], contatos: [], pin: '',
 const FORMAS = [['pix', 'Pix', 'Pix'], ['dinheiro', 'Dinheiro (espécie)', 'Dinheiro'], ['credito', 'Cartão de crédito', 'Crédito'],
                 ['debito', 'Cartão de débito', 'Débito'], ['transferencia', 'Transferência bancária', 'Transferência']];
 const formaCurta = v => (FORMAS.find(f => f[0] === v) || [])[2] || '';
+/** Recarrega do servidor só as listas que mudaram, TODAS ao mesmo tempo (cada ida ao servidor leva 1–2 s no Apps Script). Nunca falha a tela. */
+function recarregar(quais) {
+  const rotas = { categorias: 'categorias.list', catalogo: 'catalogo.list', contatos: 'contatos.list' };
+  return Promise.all(Object.keys(rotas).filter(k => quais[k]).map(k => API.call(rotas[k]).then(r => { Store[k] = r; }).catch(() => {})));
+}
 const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 const catOf = id => Store.categorias.find(c => c.id === id) || { nome: 'Sem categoria', cor: '#94A3B8' };
 
@@ -549,7 +554,7 @@ const App = {
 <script>
 /** Versão desta TELA. Igual à do servidor (Version.gs) e à do package.json: um teste confere.
  *  minServidor = menor versão do servidor com a qual esta tela funciona (aumente quando a tela passar a exigir algo novo). */
-const APP_INFO = { versao: '1.12.0', data: '2026-12-01', minServidor: '1.12.0', desenvolvedor: 'DevDias Tech Solutions' };
+const APP_INFO = { versao: '1.12.1', data: '2026-12-01', minServidor: '1.12.0', desenvolvedor: 'DevDias Tech Solutions' };
 
 /** Compara versões "a.b.c": -1, 0 ou 1. Vazio/indefinido é mais antigo que qualquer versão. */
 function cmpVersao(a, b) {
@@ -1047,10 +1052,8 @@ function vendaForm(rows, inicial) {
         await API.call('lancamentos.save_pedido', { tipo: 'entrada', pedido_id: s.pedido_id, itens, status: s.status, forma: el('v-forma').value, data: el('v-data').value,
           vencimento: s.status === 'pendente' ? el('v-venc').value : '', data_pagamento: s.status === 'pago' ? el('v-pgto').value : '', categoria_id: el('v-cat').value,
           contato_id, contato_nome, salvar_contato: salvarC, entrega_valor: entrega || '' });
-        if (entrega) Store.categorias = await API.call('categorias.list');
-        if (salvarCat) Store.catalogo = await API.call('catalogo.list');
-        if (salvarC) Store.contatos = await API.call('contatos.list');
-        close(); UI.toast(`Venda salva · ${itens.length} produto${itens.length > 1 ? 's' : ''}`); App.refresh();
+        const recarga = recarregar({ categorias: !!entrega, catalogo: salvarCat, contatos: salvarC });   // em paralelo e sem segurar a tela
+        close(); UI.toast(`Venda salva · ${itens.length} produto${itens.length > 1 ? 's' : ''}`); recarga.then(() => App.refresh());
       });
     });
   });
@@ -1277,10 +1280,8 @@ const Lanc = {
             descricao, item_id, salvar_catalogo: salvar, contato_id, contato_nome, salvar_contato: salvarC,
             data: el('f-data').value, vencimento: venc, data_pagamento: !el('f-pgto-w').hidden ? el('f-pgto').value : '', categoria_id: el('f-cat').value, forma: el('f-forma').value,
             parcelado: !!s.parcelado, parcelas: n, primeira_paga: !!s.primeira_paga, entrega_valor: el('f-entrega') ? (entrega || '') : undefined });
-          if (entrega) Store.categorias = await API.call('categorias.list');   // a categoria "Taxa de entrega" pode ter sido criada agora
-          if (salvar) Store.catalogo = await API.call('catalogo.list');
-          if (salvarC) Store.contatos = await API.call('contatos.list');
-          close(); UI.toast((s.parcelado ? `${n} parcelas lançadas` : 'Lançamento salvo') + (salvar ? ' · item no catálogo' : '') + (salvarC ? ' · contato salvo' : '') + (entrega ? (s.id ? ' · taxa de entrega atualizada' : ' · taxa de entrega lançada') : '')); App.refresh();
+          const recarga = recarregar({ categorias: !!entrega, catalogo: salvar, contatos: salvarC });   // "Taxa de entrega" pode ter sido criada agora; em paralelo e sem segurar a tela
+          close(); UI.toast((s.parcelado ? `${n} parcelas lançadas` : 'Lançamento salvo') + (salvar ? ' · item no catálogo' : '') + (salvarC ? ' · contato salvo' : '') + (entrega ? (s.id ? ' · taxa de entrega atualizada' : ' · taxa de entrega lançada') : '')); recarga.then(() => App.refresh());
         });
         if (del && await UI.confirm(ehParcela ? 'Excluir somente esta parcela?' : 'Excluir este lançamento?')) UI.busy(del, async () => {
           await API.call('lancamentos.remove', { id: s.id }); close(); UI.toast(ehParcela ? 'Parcela excluída' : 'Lançamento excluído'); App.refresh();

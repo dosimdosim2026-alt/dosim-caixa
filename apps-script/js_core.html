@@ -112,6 +112,11 @@ const Store = { config: {}, categorias: [], catalogo: [], contatos: [], pin: '',
 const FORMAS = [['pix', 'Pix', 'Pix'], ['dinheiro', 'Dinheiro (espécie)', 'Dinheiro'], ['credito', 'Cartão de crédito', 'Crédito'],
                 ['debito', 'Cartão de débito', 'Débito'], ['transferencia', 'Transferência bancária', 'Transferência']];
 const formaCurta = v => (FORMAS.find(f => f[0] === v) || [])[2] || '';
+/** Recarrega do servidor só as listas que mudaram, TODAS ao mesmo tempo (cada ida ao servidor leva 1–2 s no Apps Script). Nunca falha a tela. */
+function recarregar(quais) {
+  const rotas = { categorias: 'categorias.list', catalogo: 'catalogo.list', contatos: 'contatos.list' };
+  return Promise.all(Object.keys(rotas).filter(k => quais[k]).map(k => API.call(rotas[k]).then(r => { Store[k] = r; }).catch(() => {})));
+}
 const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 const catOf = id => Store.categorias.find(c => c.id === id) || { nome: 'Sem categoria', cor: '#94A3B8' };
 

@@ -18,9 +18,25 @@ function normalizar_(t) {
 }
 
 const Db = {
+  /** Cache POR REQUISIÇÃO (api() liga e desliga): cada acesso à planilha custa 100–400 ms no Apps Script.
+   *  Guarda a planilha, as abas, o fuso e as leituras; toda gravação descarta as leituras. Fora de api() não há cache. */
+  cache_: null,
+  iniciar_: function () { this.cache_ = { ss: null, sheets: {}, lists: {}, tz: null }; },
+  encerrar_: function () { this.cache_ = null; },
+  inval_: function () { if (this.cache_) this.cache_.lists = {}; },
+
   ss: function () {
+    const c = this.cache_; if (c && c.ss) return c.ss;
     const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
-    return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+    const s = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+    if (c) c.ss = s;
+    return s;
+  },
+
+  tz_: function () {
+    const c = this.cache_; if (c && c.tz) return c.tz;
+    const z = this.ss().getSpreadsheetTimeZone(); if (c) c.tz = z;
+    return z;
   },
 
   checked_: {},
@@ -34,6 +50,7 @@ const Db = {
   sheet: function (name) {
     const cols = SCHEMAS[name];
     if (!cols) throw new Error('Schema inexistente: ' + name);
+    const c = this.cache_; if (c && c.sheets[name]) return c.sheets[name];
     let sh = this.ss().getSheetByName(name);
     if (!sh) {
       sh = this.ss().insertSheet(name);
@@ -48,21 +65,25 @@ const Db = {
       }
     }
     this.checked_[name] = true;
+    if (c) c.sheets[name] = sh;
     return sh;
   },
 
   clean: function (v) {
-    return v instanceof Date ? Utilities.formatDate(v, this.ss().getSpreadsheetTimeZone(), 'yyyy-MM-dd') : v;
+    return v instanceof Date ? Utilities.formatDate(v, this.tz_(), 'yyyy-MM-dd') : v;
   },
 
   list: function (name) {
+    const c = this.cache_, copia = function (rows) { return rows.map(function (o) { return Object.assign({}, o); }); };
+    if (c && c.lists[name]) return copia(c.lists[name]);                         // quem chama pode alterar as linhas: devolve cópias
     const sh = this.sheet(name), cols = SCHEMAS[name], n = sh.getLastRow(), self = this;
-    if (n < 2) return [];
-    return sh.getRange(2, 1, n - 1, cols.length).getValues().map(function (r) {
+    const rows = n < 2 ? [] : sh.getRange(2, 1, n - 1, cols.length).getValues().map(function (r) {
       const o = {};
       cols.forEach(function (c, i) { o[c] = self.clean(r[i]); });
       return o;
     });
+    if (c) c.lists[name] = copia(rows);
+    return rows;
   },
 
   lock_: function (fn) {
@@ -77,8 +98,9 @@ const Db = {
       const cols = SCHEMAS[name], rec = Object.assign({}, obj);
       if (cols.indexOf('id') > -1) rec.id = Utilities.getUuid();
       if (cols.indexOf('criado_em') > -1)
-        rec.criado_em = Utilities.formatDate(new Date(), self.ss().getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+        rec.criado_em = Utilities.formatDate(new Date(), self.tz_(), 'yyyy-MM-dd HH:mm:ss');
       self.sheet(name).appendRow(cols.map(function (c) { return rec[c] === undefined ? '' : rec[c]; }));
+      self.inval_();
       return rec;
     });
   },
@@ -88,7 +110,7 @@ const Db = {
     const self = this;
     return this.lock_(function () {
       const cols = SCHEMAS[name], sh = self.sheet(name);
-      const agora = Utilities.formatDate(new Date(), self.ss().getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+      const agora = Utilities.formatDate(new Date(), self.tz_(), 'yyyy-MM-dd HH:mm:ss');
       const recs = objs.map(function (o) {
         const r = Object.assign({}, o);
         if (cols.indexOf('id') > -1) r.id = Utilities.getUuid();
@@ -100,6 +122,7 @@ const Db = {
       sh.getRange(primeira, 1, recs.length, cols.length).setValues(recs.map(function (r) {
         return cols.map(function (c) { return r[c] === undefined ? '' : r[c]; });
       }));
+      self.inval_();
       return recs;
     });
   },
@@ -114,6 +137,7 @@ const Db = {
       const alvo = {}; ids.forEach(function (i) { alvo[String(i)] = true; });
       let removidas = 0;
       for (let i = chaves.length - 1; i >= 0; i--) if (alvo[chaves[i]]) { sh.deleteRow(i + 2); removidas++; }
+      self.inval_();
       return removidas;
     });
   },
@@ -136,6 +160,7 @@ const Db = {
         out[c] = (c in patch && c !== 'id' && c !== 'criado_em') ? patch[c] : cur[j];
       });
       rng.setValues([cols.map(function (c) { return out[c]; })]);
+      self.inval_();
       cols.forEach(function (c) { out[c] = self.clean(out[c]); });
       return out;
     });
@@ -147,6 +172,7 @@ const Db = {
       const sh = self.sheet(name), row = self.rowIndex_(sh, SCHEMAS[name], by || 'id', key);
       if (row < 0) throw new Error('Registro não encontrado.');
       sh.deleteRow(row);
+      self.inval_();
       return true;
     });
   }

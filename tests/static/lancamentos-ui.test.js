@@ -32,7 +32,7 @@ describe('Lançamento de entrada — taxa de entrega', () => {
     assert.match(lanc, /id="f-entrega"/); assert.match(lanc, /Será entregue/); assert.match(lanc, /id="f-entv"[^>]*data-money/); assert.match(lanc, /!ehParcela && !s\.venda_id \? `<label class="chk" id="f-ent-w"/);
   });
   test('a taxa é enviada ao servidor e a lista de categorias é recarregada', () => {
-    assert.match(lanc, /entrega_valor:/); assert.match(lanc, /Store\.categorias = await API\.call\('categorias\.list'\)/);
+    assert.match(lanc, /entrega_valor:/); assert.match(lanc, /recarregar\(\{ categorias: !!entrega/);
   });
   test('o checkbox some em saída e em venda parcelada', () => assert.match(lanc, /ent\(\) && !s\.parcelado/));
 });

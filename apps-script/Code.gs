@@ -42,12 +42,15 @@ function doPost(e) {
  * Se existir a propriedade de script APP_PIN, toda rota (exceto auth.status) exige o PIN.
  */
 function api(route, payload, pin) {
-  if (route === 'auth.status') return authStatus_();
-  authCheck_(pin);
-  if (route === 'auth.check') return { ok: true };
-  const fn = routes_()[route];
-  if (!fn) throw new Error('Rota inválida: ' + route);
-  return fn(payload || {});
+  Db.iniciar_();                                  // cache de planilha/leituras só durante esta requisição
+  try {
+    if (route === 'auth.status') return authStatus_();
+    authCheck_(pin);
+    if (route === 'auth.check') return { ok: true };
+    const fn = routes_()[route];
+    if (!fn) throw new Error('Rota inválida: ' + route);
+    return fn(payload || {});
+  } finally { Db.encerrar_(); }
 }
 
 /** Registro central de rotas — um módulo = uma linha. */

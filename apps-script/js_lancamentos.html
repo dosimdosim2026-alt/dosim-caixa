@@ -194,10 +194,8 @@ function vendaForm(rows, inicial) {
         await API.call('lancamentos.save_pedido', { tipo: 'entrada', pedido_id: s.pedido_id, itens, status: s.status, forma: el('v-forma').value, data: el('v-data').value,
           vencimento: s.status === 'pendente' ? el('v-venc').value : '', data_pagamento: s.status === 'pago' ? el('v-pgto').value : '', categoria_id: el('v-cat').value,
           contato_id, contato_nome, salvar_contato: salvarC, entrega_valor: entrega || '' });
-        if (entrega) Store.categorias = await API.call('categorias.list');
-        if (salvarCat) Store.catalogo = await API.call('catalogo.list');
-        if (salvarC) Store.contatos = await API.call('contatos.list');
-        close(); UI.toast(`Venda salva · ${itens.length} produto${itens.length > 1 ? 's' : ''}`); App.refresh();
+        const recarga = recarregar({ categorias: !!entrega, catalogo: salvarCat, contatos: salvarC });   // em paralelo e sem segurar a tela
+        close(); UI.toast(`Venda salva · ${itens.length} produto${itens.length > 1 ? 's' : ''}`); recarga.then(() => App.refresh());
       });
     });
   });
@@ -424,10 +422,8 @@ const Lanc = {
             descricao, item_id, salvar_catalogo: salvar, contato_id, contato_nome, salvar_contato: salvarC,
             data: el('f-data').value, vencimento: venc, data_pagamento: !el('f-pgto-w').hidden ? el('f-pgto').value : '', categoria_id: el('f-cat').value, forma: el('f-forma').value,
             parcelado: !!s.parcelado, parcelas: n, primeira_paga: !!s.primeira_paga, entrega_valor: el('f-entrega') ? (entrega || '') : undefined });
-          if (entrega) Store.categorias = await API.call('categorias.list');   // a categoria "Taxa de entrega" pode ter sido criada agora
-          if (salvar) Store.catalogo = await API.call('catalogo.list');
-          if (salvarC) Store.contatos = await API.call('contatos.list');
-          close(); UI.toast((s.parcelado ? `${n} parcelas lançadas` : 'Lançamento salvo') + (salvar ? ' · item no catálogo' : '') + (salvarC ? ' · contato salvo' : '') + (entrega ? (s.id ? ' · taxa de entrega atualizada' : ' · taxa de entrega lançada') : '')); App.refresh();
+          const recarga = recarregar({ categorias: !!entrega, catalogo: salvar, contatos: salvarC });   // "Taxa de entrega" pode ter sido criada agora; em paralelo e sem segurar a tela
+          close(); UI.toast((s.parcelado ? `${n} parcelas lançadas` : 'Lançamento salvo') + (salvar ? ' · item no catálogo' : '') + (salvarC ? ' · contato salvo' : '') + (entrega ? (s.id ? ' · taxa de entrega atualizada' : ' · taxa de entrega lançada') : '')); recarga.then(() => App.refresh());
         });
         if (del && await UI.confirm(ehParcela ? 'Excluir somente esta parcela?' : 'Excluir este lançamento?')) UI.busy(del, async () => {
           await API.call('lancamentos.remove', { id: s.id }); close(); UI.toast(ehParcela ? 'Parcela excluída' : 'Lançamento excluído'); App.refresh();

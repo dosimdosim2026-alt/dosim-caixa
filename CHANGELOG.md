@@ -3,6 +3,14 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.12.1] - 2026-12-01
+
+### Desempenho
+- **Salvar bem mais rápido.** Cada acesso à planilha custa de 100 a 400 ms no Apps Script, e o servidor abria a planilha e relia as abas várias vezes a cada gravação. Agora a planilha, as abas e as leituras são reaproveitadas **durante a requisição** (e descartadas a cada gravação, então os dados continuam sempre corretos). Medido nos testes: salvar uma venda de 3 produtos com entrega foi de **98 para 31 acessos** (planilha aberta 23 vezes → 1); salvar um lançamento simples foi de 21 para 13.
+- **Tela libera mais cedo:** depois de salvar, a recarga de categorias, catálogo e contatos (quando muda algo) roda **em paralelo** e **depois** de fechar a folha, em vez de uma ida ao servidor por vez antes de fechar.
+- Só o servidor e a tela mudam; sem mudança de dados ou de `minServidor` (segue 1.12.0). Testes: `tests/backend/desempenho.test.js`, `tests/static/desempenho-front.test.js`.
+- O que continua dependendo do Google: a primeira chamada depois de um tempo parado ("partida a frio") ainda leva alguns segundos.
+
 ## [1.12.0] - 2026-12-01
 
 ### Novidades
