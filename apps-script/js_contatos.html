@@ -34,9 +34,8 @@ const Contatos = {
 
 App.register({ id: 'contatos', group: 'cadastros', label: 'Contatos', icon: 'users', order: 27,
   async render(v) {
-    v.append(h(`<div class="head"><div><h1>Contatos</h1><small>Clientes e fornecedores em um só cadastro</small></div><button class="btn primary" data-add>${ico('plus')} Novo contato</button></div>`));
+    v.append(topo({ titulo: 'Contatos', busca: Contatos.q, idBusca: 't-busca', placeholder: 'Buscar contato', acao: `<button class="btn primary" data-add>${ico('plus')} Novo contato</button>` }));
     v.append(h(`<div class="seg" data-f="filtro"><button data-v="">Todos</button><button data-v="cliente">Clientes</button><button data-v="fornecedor">Fornecedores</button></div>`));
-    v.append(h(`<label><input id="t-busca" type="search" placeholder="Buscar contato" autocomplete="off" aria-label="Buscar contato"></label>`));
     const list = h('<div class="list"></div>'); v.append(list);
     await Contatos.reload();
     const paint = () => {
@@ -48,7 +47,6 @@ App.register({ id: 'contatos', group: 'cadastros', label: 'Contatos', icon: 'use
         : `<div class="empty">${Contatos.q ? 'Nenhum contato encontrado.' : 'Nenhum contato cadastrado.<br>Cadastre aqui ou salve ao lançar um nome digitado manualmente.'}</div>`;
     };
     bindSeg(v, Contatos, paint); paint();
-    $('#t-busca', v).value = Contatos.q;
     v.addEventListener('input', e => { if (e.target.id === 't-busca') { Contatos.q = e.target.value; paint(); } });
     v.addEventListener('click', e => {
       if (e.target.closest('[data-add]')) Contatos.form();

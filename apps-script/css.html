@@ -96,7 +96,8 @@ input[type=color]{padding:3px;cursor:pointer}input[type=range]{padding:0;height:
 
 /* Listas */
 .mbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;padding:6px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-weight:700}
-.mbar span::first-letter{text-transform:uppercase}
+.mbar span::first-letter{text-transform:uppercase}.mbar span{flex:1;text-align:center}.mbar .ib.txt{width:auto;padding:0 12px;font-size:13px;font-weight:600;white-space:nowrap}.mbar.faixa span{font-weight:600}
+.chips-per{display:flex;flex-wrap:wrap;gap:8px}.chips-per .chip-t.on{background:var(--primary);color:#fff;border-color:var(--primary)}
 .list{display:flex;flex-direction:column;gap:8px}
 .item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;transition:border-color .15s}
 .item:hover{border-color:var(--primary)}
@@ -201,6 +202,33 @@ svg.chart text.v{font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--
 @keyframes spin{to{transform:rotate(360deg)}}
 .ov.saving{pointer-events:none}.ov.saving .sheet{pointer-events:none}
 @media(prefers-reduced-motion:reduce){.spin{animation-duration:1.8s}}
+/* Layout compacto: cabeçalho de uma linha (título + lupa + período), saldo em destaque, chips que rolam */
+.head2{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin-bottom:10px}
+.head2 h1{flex:1;min-width:0;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h2-act{display:flex;align-items:center;gap:8px;flex:none}
+.h2-act .ib{width:40px;height:40px;background:var(--surface);border:1px solid var(--border)}
+.pill{display:inline-flex;align-items:center;gap:4px;height:40px;padding:0 10px 0 14px;border-radius:99px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.pill svg{width:16px;height:16px;color:var(--muted)}
+.sbox{display:none;align-items:center;gap:8px;flex:1 1 100%;order:3;height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface)}
+.sbox.open{display:flex}
+.sbox svg{width:18px;height:18px;color:var(--muted);flex:none}
+.sbox input{flex:1;min-width:0;height:38px;border:0;outline:0;background:none;padding:0;box-shadow:none}
+.saldo-card{margin:0 0 10px;padding:14px 16px;border-radius:var(--radius);color:#fff;background:linear-gradient(135deg,var(--primary),color-mix(in srgb,var(--primary) 55%,#000));box-shadow:var(--shadow);display:flex;flex-direction:column;gap:2px;min-height:96px}
+.saldo-card small{color:rgba(255,255,255,.8);font-size:12.5px}
+.saldo-card .big{font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1.15}
+.saldo-card .sub2{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:rgba(255,255,255,.85);margin-top:2px}
+.saldo-card .sub2 span{display:inline-flex;align-items:center;gap:4px}.saldo-card .sub2 svg{width:14px;height:14px}.saldo-card .sub2 b{color:#fff;font-weight:700}
+.hs{display:flex;align-items:center;gap:8px;overflow-x:auto;margin:0 -16px 8px;padding:0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.hs::-webkit-scrollbar{display:none}
+.hs .chips{flex-wrap:nowrap;margin:0;flex:none}
+.hs .chips button{white-space:nowrap}
+.hs .sep{width:1px;height:20px;background:var(--border);flex:none}
+.pbar{display:flex;align-items:center;gap:6px;margin:0 0 10px}
+.pbar .seg{margin:0;flex:1;max-width:260px}.pbar .seg button{height:32px}
+.pbar .plabel{flex:1;text-align:right;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pbar .plabel::first-letter{text-transform:uppercase}
+.pbar .ib{width:36px;height:36px;background:var(--surface);border:1px solid var(--border)}
+.head2+.seg{margin-bottom:10px}
+@media(min-width:900px){.sbox{display:flex;flex:0 1 340px;order:0}.lupa{display:none}.head2{flex-wrap:nowrap}.saldo-card{max-width:520px}.hs{margin:0 0 10px;padding:0;flex-wrap:wrap;overflow:visible}}
 @media(max-width:899px){/*layout-celular*/
   html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:pan-x pan-y}
   body{padding-top:0}
@@ -209,6 +237,9 @@ svg.chart text.v{font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--
   main#view{flex:1;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding-bottom:96px}
   .tabbar{position:static;flex:none}
   .fab{bottom:calc(84px + env(safe-area-inset-bottom))}
+  main#view{padding-top:10px}
+  .item{padding:9px 12px;gap:10px}.dot{width:34px;height:34px;border-radius:10px}.list{gap:6px}
+  .dia{padding:6px 4px 0}
   :root{--topbar:0px}
 }
 </style>

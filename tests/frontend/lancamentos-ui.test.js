@@ -41,7 +41,7 @@ describe('Lançamentos — card com a taxa dentro e formulário de edição', ()
     assert.match(src, /!ehParcela && !s\.venda_id/); assert.match(src, /s\.taxa > 0/); assert.match(src, /entrega_valor: el\('f-entrega'\)/);
   });
   test('Painel: a conta a receber mostra a entrega dentro e o total', () => { assert.match(dash, /i\.taxa/); assert.match(dash, /Number\(i\.valor\) \+ Number\(i\.taxa/); });
-  test('há campo de busca e botão "Entregas" na tela', () => { assert.match(src, /id="l-busca"/); assert.match(src, /data-entregas/); });
+  test('há campo de busca e botão "Entregas" na tela', () => { assert.match(src, /idBusca: 'l-busca'/); assert.match(src, /data-entregas/); });
   test('os botões do formulário usam os nomes por tipo (Recebido/A receber, Pago/A pagar)', () => { assert.match(src, /rotSituacao\(s\.tipo\)/); assert.ok(!/>Realizado<\/button>/.test(src)); });
 });
 

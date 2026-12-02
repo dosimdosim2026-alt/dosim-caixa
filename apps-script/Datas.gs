@@ -8,6 +8,13 @@ function dataValida_(s) {
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
 }
 
+/** A data cai no período? spec = prefixo ("2026-11") ou intervalo { de, ate } (inclusivo; ausente = sem limite). */
+function dentro_(data, spec) {
+  const d = String(data);
+  if (typeof spec === 'string') return d.indexOf(spec) === 0;
+  return (!spec.de || d >= spec.de) && (!spec.ate || d <= spec.ate);
+}
+
 function isoDe_(dt) {
   return dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2);
 }

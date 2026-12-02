@@ -7,7 +7,7 @@
 function rankingProdutos_(rows, ref) {
   const por = {};
   rows.forEach(function (r) {
-    if (r.tipo !== 'entrada' || r.venda_id || String(r.data).indexOf(ref) !== 0) return;
+    if (r.tipo !== 'entrada' || r.venda_id || !dentro_(r.data, ref)) return;
     const nome = String(r.descricao || '').trim(); if (!nome) return;
     const k = normalizar_(nome), q = Number(r.quantidade) > 0 ? Number(r.quantidade) : 1;
     const o = por[k] || (por[k] = { nome: nome, unidades: 0, valor: 0, vendas: 0 });
@@ -21,20 +21,47 @@ function rankingProdutos_(rows, ref) {
 function vendidoRecebido_(rows, ref) {
   let vendido = 0, recebido = 0;
   rows.forEach(function (r) {
-    if (r.tipo !== 'entrada' || String(r.data).indexOf(ref) !== 0) return;
+    if (r.tipo !== 'entrada' || !dentro_(r.data, ref)) return;
     vendido += Number(r.valor); if (r.status === 'pago') recebido += Number(r.valor);
   });
   const a = function (n) { return Math.round(n * 100) / 100; };
   return { vendido: a(vendido), recebido: a(recebido), aReceber: a(vendido - recebido), pct: vendido > 0 ? Math.round(recebido / vendido * 1000) / 10 : 0 };
 }
 
+/** Valida o intervalo personalizado: datas reais, "de" não depois de "até", no máximo 366 dias. */
+function faixaValida_(de, ate) {
+  if (!dataValida_(de) || !dataValida_(ate)) throw new Error('Período inválido: informe as datas inicial e final.');
+  if (de > ate) throw new Error('A data inicial não pode ser depois da final.');
+  let n = 0, d = de; while (d < ate && n <= 366) { d = addDias_(d, 1); n++; }
+  if (n > 365) throw new Error('Período máximo: 1 ano (366 dias).');
+  return { de: de, ate: ate };
+}
+
+/** Pontos do gráfico de um intervalo: dias (até 14), semanas (até 62 dias) ou meses; cada ponto respeita os limites do intervalo. */
+function serieIntervalo_(f) {
+  let dias = 1, d = f.de; while (d < f.ate) { d = addDias_(d, 1); dias++; }
+  const out = [], min = function (a, b) { return a < b ? a : b; }, max = function (a, b) { return a > b ? a : b; };
+  if (dias <= 14) { for (let i = 0; i < dias; i++) { const x = addDias_(f.de, i); out.push({ mes: x, spec: { de: x, ate: x } }); } }
+  else if (dias <= 62) { for (let s = f.de; s <= f.ate; s = addDias_(s, 7)) out.push({ mes: s, spec: { de: s, ate: min(addDias_(s, 6), f.ate) } }); }
+  else {
+    for (let m = f.de.slice(0, 7); m <= f.ate.slice(0, 7); m = addMeses_(m + '-01', 1).slice(0, 7))
+      out.push({ mes: m, spec: { de: max(f.de, m + '-01'), ate: min(f.ate, m + '-31') } });
+  }
+  return out;
+}
+
 function dashboardRoutes_() {
   return {
     'dashboard.summary': function (p) {
-      const periodo = ['dia', 'mes', 'ano'].indexOf(p.periodo) > -1 ? p.periodo : 'mes';
-      const ref = String(p.ref || p.mes || '');          // dia: aaaa-mm-dd | mes: aaaa-mm | ano: aaaa
-      const formato = { dia: /^\d{4}-\d{2}-\d{2}$/, mes: /^\d{4}-\d{2}$/, ano: /^\d{4}$/ }[periodo];
-      if (!formato.test(ref) || (periodo === 'dia' && !dataValida_(ref))) throw new Error('Período inválido.');
+      const periodo = ['dia', 'mes', 'ano', 'intervalo'].indexOf(p.periodo) > -1 ? p.periodo : 'mes';
+      let ref = String(p.ref || p.mes || '');          // dia: aaaa-mm-dd | mes: aaaa-mm | ano: aaaa | intervalo: de/ate
+      let faixa = null;
+      if (periodo === 'intervalo') {
+        faixa = faixaValida_(p.de, p.ate); ref = faixa; ref.toString = function () { return faixa.de + '..' + faixa.ate; };
+      } else {
+        const formato = { dia: /^\d{4}-\d{2}-\d{2}$/, mes: /^\d{4}-\d{2}$/, ano: /^\d{4}$/ }[periodo];
+        if (!formato.test(ref) || (periodo === 'dia' && !dataValida_(ref))) throw new Error('Período inválido.');
+      }
 
       const cats = {}, all = Db.list('lancamentos');
       Db.list('categorias').forEach(function (c) { cats[c.id] = c; });
@@ -42,7 +69,7 @@ function dashboardRoutes_() {
         return rows.filter(function (r) { return r.tipo === tipo && (!st || r.status === st); })
           .reduce(function (s, r) { return s + Number(r.valor); }, 0);
       };
-      const noPeriodo = function (r, chave) { return String(dataCaixa_(r)).indexOf(chave) === 0; };
+      const noPeriodo = function (r, chave) { return dentro_(dataCaixa_(r), chave); };
       const cur = all.filter(function (r) { return noPeriodo(r, ref); });
       const entradas = sum(cur, 'entrada', 'pago'), saidas = sum(cur, 'saida', 'pago');
 
@@ -55,15 +82,16 @@ function dashboardRoutes_() {
 
       // Série do gráfico: dia = últimos 7 dias | mês = últimos 6 meses | ano = os 12 meses do ano
       const chaves = [];
-      if (periodo === 'dia') { for (let i = 6; i >= 0; i--) chaves.push(addDias_(ref, -i)); }
+      if (periodo === 'intervalo') { serieIntervalo_(faixa).forEach(function (b) { chaves.push(b); }); }
+      else if (periodo === 'dia') { for (let i = 6; i >= 0; i--) chaves.push(addDias_(ref, -i)); }
       else if (periodo === 'ano') { for (let m = 1; m <= 12; m++) chaves.push(ref + '-' + ('0' + m).slice(-2)); }
       else {
         const y = Number(ref.slice(0, 4)), m = Number(ref.slice(5, 7));
         for (let i = 5; i >= 0; i--) { const d = new Date(y, m - 1 - i, 1); chaves.push(d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2)); }
       }
       const serie = chaves.map(function (k) {
-        const rows = all.filter(function (r) { return noPeriodo(r, k); });
-        return { mes: k, entradas: sum(rows, 'entrada', 'pago'), saidas: sum(rows, 'saida', 'pago') };
+        const spec = typeof k === 'object' ? k.spec : k, rows = all.filter(function (r) { return noPeriodo(r, spec); });
+        return { mes: typeof k === 'object' ? k.mes : k, entradas: sum(rows, 'entrada', 'pago'), saidas: sum(rows, 'saida', 'pago') };
       });
 
       // Pendências por contato (todos os meses): a receber (vendas) x a pagar (compras)
@@ -99,7 +127,7 @@ function dashboardRoutes_() {
       };
 
       const out = {
-        periodo: periodo, ref: ref, hoje: hoje,
+        periodo: periodo, ref: faixa ? faixa.de : ref, de: faixa ? faixa.de : undefined, ate: faixa ? faixa.ate : undefined, hoje: hoje,
         contasPagar: radar('saida'), contasReceber: radar('entrada'),
         porContato: porContato, entradas: arred(entradas), saidas: arred(saidas), saldo: arred(entradas - saidas),
         aReceber: sum(cur, 'entrada', 'pendente'), aPagar: sum(cur, 'saida', 'pendente'),

@@ -40,9 +40,8 @@ const Catalogo = {
 
 App.register({ id: 'catalogo', group: 'cadastros', label: 'Catálogo', icon: 'box', order: 25,
   async render(v) {
-    v.append(h(`<div class="head"><div><h1>Catálogo</h1><small>Produtos, serviços e despesas para lançar mais rápido</small></div><button class="btn primary" data-add>${ico('plus')} Novo item</button></div>`));
+    v.append(topo({ titulo: 'Catálogo', busca: Catalogo.q, idBusca: 'k-busca', placeholder: 'Buscar no catálogo', acao: `<button class="btn primary" data-add>${ico('plus')} Novo item</button>` }));
     v.append(h(`<div class="seg" data-f="filtro"><button data-v="entrada">Produtos e serviços</button><button data-v="saida">Despesas</button></div>`));
-    v.append(h(`<label><input id="k-busca" type="search" placeholder="Buscar no catálogo" autocomplete="off" aria-label="Buscar no catálogo"></label>`));
     const list = h('<div class="list"></div>'); v.append(list);
     await Catalogo.reload();
     const paint = () => {
@@ -54,7 +53,6 @@ App.register({ id: 'catalogo', group: 'cadastros', label: 'Catálogo', icon: 'bo
         : `<div class="empty">${Catalogo.q ? 'Nenhum item encontrado.' : 'Nenhum item cadastrado.<br>Cadastre aqui ou salve ao lançar algo digitado manualmente.'}</div>`;
     };
     bindSeg(v, Catalogo, paint); paint();
-    $('#k-busca', v).value = Catalogo.q;
     v.addEventListener('input', e => { if (e.target.id === 'k-busca') { Catalogo.q = e.target.value; paint(); } });
     v.addEventListener('click', e => {
       if (e.target.closest('[data-add]')) Catalogo.form();

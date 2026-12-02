@@ -100,7 +100,8 @@ function lancamentosRoutes_() {
     // O mês segue a data de caixa (vencimento, se houver); com por:'venda' (tela Lançamentos) segue a data da venda.
     filter: function (rows, p) {
       return rows.filter(function (r) {
-        return (!p.mes || String(p.por === 'venda' ? r.data : dataCaixa_(r)).indexOf(p.mes) === 0) && (!p.tipo || r.tipo === p.tipo) && (!p.status || r.status === p.status);
+        return (!p.mes || String(p.por === 'venda' ? r.data : dataCaixa_(r)).indexOf(p.mes) === 0)
+          && (!(p.de || p.ate) || dentro_(p.por === 'venda' ? r.data : dataCaixa_(r), { de: dataValida_(p.de) ? p.de : '', ate: dataValida_(p.ate) ? p.ate : '' })) && (!p.tipo || r.tipo === p.tipo) && (!p.status || r.status === p.status);
       });
     },
     sort: function (a, b) { return String(dataCaixa_(b)).localeCompare(String(dataCaixa_(a))); }

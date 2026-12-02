@@ -439,19 +439,23 @@ const Lanc = {
 App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20,
   async render(v) {
     const soPend = Lanc.situacao === 'pendente';
-    v.append(h(`<div class="head"><div><h1>Lançamentos</h1><small>${soPend ? 'Contas em aberto, do vencimento mais próximo ao mais distante' : 'Entradas e saídas do período'}</small></div></div>`));
-    if (!soPend) v.append(monthBar(() => App.refresh()));
+    v.append(topo({ titulo: 'Lançamentos', busca: Lanc.busca, idBusca: 'l-busca', placeholder: 'Buscar cliente ou item', periodo: soPend ? '' : periodoCurto() }));
+    $('[data-per]', v) && ($('[data-per]', v).onclick = () => Periodo.abrir(() => App.refresh()));
+    const saldoBox = h('<div class="saldo-card"></div>');
+    v.append(saldoBox);
     // Contagens dos chips: Todas/Realizadas = mês; Pendentes = todas as contas em aberto (é o que a lista mostra)
-    const [doMes, abertas] = await Promise.all([API.call('lancamentos.list', { mes: Store.mes, tipo: Lanc.tipo, por: 'venda' }), API.call('lancamentos.list', { tipo: Lanc.tipo, status: 'pendente', por: 'venda' })]);
-    v.append(h(`<div class="tabs" data-f="tipo"><button data-v="">Tudo</button><button data-v="entrada">Entradas</button><button data-v="saida">Saídas</button></div>`));
+    const [doMes, abertas] = await Promise.all([API.call('lancamentos.list', Object.assign({ tipo: Lanc.tipo, por: 'venda' }, Store.faixa ? { de: Store.faixa.de, ate: Store.faixa.ate } : { mes: Store.mes })), API.call('lancamentos.list', { tipo: Lanc.tipo, status: 'pendente', por: 'venda' })]);
     const rs = rotSituacao(Lanc.tipo);
-    v.append(h(`<div class="chips" data-f="situacao"><button data-v="">Todas ${doMes.length}</button><button data-v="pendente">${rs.aberto} ${abertas.length}</button><button data-v="pago">${rs.chipPago} ${doMes.filter(r => r.status === 'pago').length}</button></div>`));
-    bindSeg(v, Lanc, () => App.refresh());
     const base = soPend ? abertas : Lanc.situacao === 'pago' ? doMes.filter(r => r.status === 'pago') : doMes;
-    v.append(h(`<div class="busca"><input id="l-busca" type="search" placeholder="Buscar cliente ou item" value="${esc(Lanc.busca)}" autocomplete="off"><button class="chip-t ${Lanc.soEntregas ? 'on' : ''}" data-entregas>Entregas ${base.filter(temEntrega).length}</button></div>`));
+    v.append(h(`<div class="hs"><div class="chips" data-f="tipo"><button data-v="">Tudo</button><button data-v="entrada">Entradas</button><button data-v="saida">Saídas</button></div><i class="sep"></i>
+      <div class="chips" data-f="situacao"><button data-v="pendente">${rs.aberto} ${abertas.length}</button><button data-v="pago">${rs.chipPago} ${doMes.filter(r => r.status === 'pago').length}</button></div><i class="sep"></i>
+      <div class="chips"><button class="${Lanc.soEntregas ? 'on' : ''}" data-entregas>Entregas ${base.filter(temEntrega).length}</button></div></div>`));
+    // tocar de novo na situação ativa desliga o filtro (antes havia o chip "Todas")
+    v.addEventListener('click', ev => { const b = ev.target.closest('.chips[data-f="situacao"] button'); if (b && b.dataset.v === Lanc.situacao) { ev.stopImmediatePropagation(); Lanc.situacao = ''; App.refresh(); } }, true);
+    bindSeg(v, Lanc, () => App.refresh());
     let rows = lancFiltra(base, Lanc.busca, Lanc.soEntregas);
     const hoje = today();
-    const list = h('<div class="list"></div>'), totalBox = h('<div class="totais"></div>');
+    const list = h('<div class="list"></div>');
     const itemHtml = l => {
       const c = catOf(l.categoria_id), e = l.tipo === 'entrada', dt = l.vencimento || l.data;
       const quando = l.status === 'pendente' ? (() => { const i = vencInfo(dt, hoje); return `<span class="due ${i.cls}">${i.texto}</span>`; })() : (e ? 'Recebido ' : 'Pago ') + fmtDate(l.data_pagamento || dt);
@@ -472,11 +476,12 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
     const pinta = () => {
       const vis = Lanc.soEntregas ? lancSoEntregas(rows) : rows, t = lancTotais(vis), so = Lanc.tipo, agrupa = !Lanc.busca && !Lanc.soEntregas;
       const un = Lanc.busca ? vis.reduce((n, r) => n + (r.tipo === 'entrada' && !r.venda_id && r.pedido_id ? Number(r.quantidade) || 0 : 0), 0) : 0;
-      totalBox.hidden = !vis.length;
-      totalBox.innerHTML = `<small>${Lanc.soEntregas ? "Total de entregas" : "Total filtrado"} · ${t.n} lançamento${t.n === 1 ? '' : 's'}${un ? ` · ${qtdFmt(Math.round(un * 1000) / 1000)} un.` : ''}</small><div class="tot-row">${so !== 'saida' ? `<span>Entradas<b class="pos">${brl(t.entradas)}</b></span>` : ''}${so !== 'entrada' ? `<span>Saídas<b class="neg">${brl(t.saidas)}</b></span>` : ''}${so === '' ? `<span>Saldo<b class="${t.saldo < 0 ? 'neg' : 'pos'}">${sinal(t.saldo)}</b></span>` : ''}</div>`;
+      const grande = so === 'entrada' ? t.entradas : so === 'saida' ? t.saidas : t.saldo;
+      const rotulo = Lanc.soEntregas ? 'Total de entregas' : Lanc.busca ? 'Total filtrado' : soPend ? 'Em aberto' : so === 'entrada' ? 'Entradas do período' : so === 'saida' ? 'Saídas do período' : 'Saldo do período';
+      saldoBox.innerHTML = `<small>${rotulo} · ${t.n} lançamento${t.n === 1 ? '' : 's'}${un ? ` · ${qtdFmt(Math.round(un * 1000) / 1000)} un.` : ''}</small><b class="big">${so === '' ? sinal(grande) : brl(grande)}</b>
+        <span class="sub2">${so !== 'saida' ? `<span>${ico('up')} Entradas <b>${brl(t.entradas)}</b></span>` : ''}${so !== 'entrada' ? `<span>${ico('down')} Saídas <b>${brl(t.saidas)}</b></span>` : ''}</span>`;
       list.innerHTML = vis.length ? lancGrupos(vis).map(g => `<div class="dia"><span>${diaCurto(g.data)}</span><b class="${g.totais.saldo < 0 ? 'neg' : 'pos'}">${so === 'entrada' ? brl(g.totais.entradas) : so === 'saida' ? brl(g.totais.saidas) : sinal(g.totais.saldo)}</b></div>` + (agrupa ? lancPedidos(g.itens) : g.itens).map(itemHtml).join('')).join('')
       : `<div class="empty">${Lanc.busca || Lanc.soEntregas ? 'Nada encontrado com esse filtro.' : soPend ? 'Nenhuma conta em aberto.' : 'Nenhum lançamento neste período.<br>Toque em + para registrar o primeiro.'}</div>`; };
-    v.append(totalBox);
     pinta();
     $('#l-busca', v).oninput = ev => { Lanc.busca = ev.target.value; rows = lancFiltra(base, Lanc.busca, Lanc.soEntregas); pinta(); };
     $('[data-entregas]', v).onclick = () => { Lanc.soEntregas = !Lanc.soEntregas; App.refresh(); };

@@ -114,7 +114,8 @@ input[type=color]{padding:3px;cursor:pointer}input[type=range]{padding:0;height:
 
 /* Listas */
 .mbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;padding:6px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-weight:700}
-.mbar span::first-letter{text-transform:uppercase}
+.mbar span::first-letter{text-transform:uppercase}.mbar span{flex:1;text-align:center}.mbar .ib.txt{width:auto;padding:0 12px;font-size:13px;font-weight:600;white-space:nowrap}.mbar.faixa span{font-weight:600}
+.chips-per{display:flex;flex-wrap:wrap;gap:8px}.chips-per .chip-t.on{background:var(--primary);color:#fff;border-color:var(--primary)}
 .list{display:flex;flex-direction:column;gap:8px}
 .item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;transition:border-color .15s}
 .item:hover{border-color:var(--primary)}
@@ -219,6 +220,33 @@ svg.chart text.v{font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--
 @keyframes spin{to{transform:rotate(360deg)}}
 .ov.saving{pointer-events:none}.ov.saving .sheet{pointer-events:none}
 @media(prefers-reduced-motion:reduce){.spin{animation-duration:1.8s}}
+/* Layout compacto: cabeçalho de uma linha (título + lupa + período), saldo em destaque, chips que rolam */
+.head2{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin-bottom:10px}
+.head2 h1{flex:1;min-width:0;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h2-act{display:flex;align-items:center;gap:8px;flex:none}
+.h2-act .ib{width:40px;height:40px;background:var(--surface);border:1px solid var(--border)}
+.pill{display:inline-flex;align-items:center;gap:4px;height:40px;padding:0 10px 0 14px;border-radius:99px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.pill svg{width:16px;height:16px;color:var(--muted)}
+.sbox{display:none;align-items:center;gap:8px;flex:1 1 100%;order:3;height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface)}
+.sbox.open{display:flex}
+.sbox svg{width:18px;height:18px;color:var(--muted);flex:none}
+.sbox input{flex:1;min-width:0;height:38px;border:0;outline:0;background:none;padding:0;box-shadow:none}
+.saldo-card{margin:0 0 10px;padding:14px 16px;border-radius:var(--radius);color:#fff;background:linear-gradient(135deg,var(--primary),color-mix(in srgb,var(--primary) 55%,#000));box-shadow:var(--shadow);display:flex;flex-direction:column;gap:2px;min-height:96px}
+.saldo-card small{color:rgba(255,255,255,.8);font-size:12.5px}
+.saldo-card .big{font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1.15}
+.saldo-card .sub2{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:rgba(255,255,255,.85);margin-top:2px}
+.saldo-card .sub2 span{display:inline-flex;align-items:center;gap:4px}.saldo-card .sub2 svg{width:14px;height:14px}.saldo-card .sub2 b{color:#fff;font-weight:700}
+.hs{display:flex;align-items:center;gap:8px;overflow-x:auto;margin:0 -16px 8px;padding:0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.hs::-webkit-scrollbar{display:none}
+.hs .chips{flex-wrap:nowrap;margin:0;flex:none}
+.hs .chips button{white-space:nowrap}
+.hs .sep{width:1px;height:20px;background:var(--border);flex:none}
+.pbar{display:flex;align-items:center;gap:6px;margin:0 0 10px}
+.pbar .seg{margin:0;flex:1;max-width:260px}.pbar .seg button{height:32px}
+.pbar .plabel{flex:1;text-align:right;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pbar .plabel::first-letter{text-transform:uppercase}
+.pbar .ib{width:36px;height:36px;background:var(--surface);border:1px solid var(--border)}
+.head2+.seg{margin-bottom:10px}
+@media(min-width:900px){.sbox{display:flex;flex:0 1 340px;order:0}.lupa{display:none}.head2{flex-wrap:nowrap}.saldo-card{max-width:520px}.hs{margin:0 0 10px;padding:0;flex-wrap:wrap;overflow:visible}}
 @media(max-width:899px){/*layout-celular*/
   html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:pan-x pan-y}
   body{padding-top:0}
@@ -227,6 +255,9 @@ svg.chart text.v{font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--
   main#view{flex:1;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding-bottom:96px}
   .tabbar{position:static;flex:none}
   .fab{bottom:calc(84px + env(safe-area-inset-bottom))}
+  main#view{padding-top:10px}
+  .item{padding:9px 12px;gap:10px}.dot{width:34px;height:34px;border-radius:10px}.list{gap:6px}
+  .dia{padding:6px 4px 0}
   :root{--topbar:0px}
 }
 </style>
@@ -258,6 +289,43 @@ function periodShift(periodo, ref, n) {
   if (periodo === 'ano') return String(+ref + n);
   return addMonthsISO(ref + '-01', n).slice(0, 7);
 }
+/* ===== Período personalizado (de / até), compartilhado entre Painel e Lançamentos ===== */
+const dataBR = iso => String(iso).split('-').reverse().join('/');
+const faixaLabel = f => (f.de === f.ate ? dataBR(f.de) : dataBR(f.de) + ' – ' + dataBR(f.ate));
+/** Atalhos prontos: o usuário quase nunca precisa digitar datas. */
+function periodoPresets(hoje) {
+  const y = +hoje.slice(0, 4), m = +hoje.slice(5, 7), ult = (yy, mm) => isoFromDate(new Date(yy, mm, 0)), pm = new Date(y, m - 2, 1);
+  return [
+    { id: 'hoje', label: 'Hoje', de: hoje, ate: hoje }, { id: 'ontem', label: 'Ontem', de: addDaysISO(hoje, -1), ate: addDaysISO(hoje, -1) },
+    { id: '7d', label: 'Últimos 7 dias', de: addDaysISO(hoje, -6), ate: hoje }, { id: '30d', label: 'Últimos 30 dias', de: addDaysISO(hoje, -29), ate: hoje },
+    { id: 'mes', label: 'Este mês', de: `${y}-${pad(m)}-01`, ate: ult(y, m) },
+    { id: 'mespassado', label: 'Mês passado', de: isoFromDate(pm), ate: ult(pm.getFullYear(), pm.getMonth() + 1) },
+    { id: 'ano', label: 'Este ano', de: `${y}-01-01`, ate: `${y}-12-31` }
+  ];
+}
+function faixaErro(de, ate) {
+  if (!de || !ate) return 'Informe as datas inicial e final.';
+  if (de > ate) return 'A data inicial não pode ser depois da final.';
+  if ((new Date(ate + 'T12:00:00') - new Date(de + 'T12:00:00')) / 864e5 > 365) return 'Período máximo: 1 ano.';
+  return '';
+}
+const Periodo = {
+  /** Janela com atalhos + De/Até. onChange roda depois de aplicar ou limpar. */
+  abrir(onChange) {
+    const f = Store.faixa || { de: '', ate: '' }, hoje = today();
+    const body = `<div class="chips-per" data-noguard>${periodoPresets(hoje).map(p => `<button class="chip-t" data-p="${p.id}">${p.label}</button>`).join('')}</div>
+      <label style="margin-top:12px">Mês<input id="p-mes" type="month" value="${esc(Store.faixa ? '' : Store.mes)}"></label>
+      <div class="two" style="margin-top:12px"><label>De<input id="p-de" type="date" value="${esc(f.de)}"></label><label>Até<input id="p-ate" type="date" value="${esc(f.ate)}"></label></div>
+      <div class="row end" style="flex-wrap:wrap">${Store.faixa ? '<button class="btn" data-limpar>Voltar ao mês</button>' : ''}<button class="btn primary" data-aplicar>Aplicar</button></div>`;
+    UI.modal('Período', body, (box, close) => box.addEventListener('click', e => {
+      const p = e.target.closest('[data-p]'), ap = e.target.closest('[data-aplicar]'), lp = e.target.closest('[data-limpar]');
+      if (p) { const x = periodoPresets(hoje).find(i => i.id === p.dataset.p); $('#p-de', box).value = x.de; $('#p-ate', box).value = x.ate; $('#p-mes', box).value = ''; $$('[data-p]', box).forEach(b => b.classList.toggle('on', b === p)); }
+      if (ap && !$('#p-de', box).value && !$('#p-ate', box).value && /^\d{4}-\d{2}$/.test($('#p-mes', box).value)) { const mes = $('#p-mes', box).value; Store.faixa = null; Store.mes = mes; close(); return onChange(); }
+      if (ap) { const de = $('#p-de', box).value, ate = $('#p-ate', box).value, er = faixaErro(de, ate); if (er) return UI.toast(er, true); Store.faixa = { de, ate }; close(); onChange(); }
+      if (lp) { Store.faixa = null; close(); onChange(); }
+    }));
+  }
+};
 function periodLabel(periodo, ref) {
   if (periodo === 'ano') return String(ref);
   if (periodo === 'mes') return new Date(+ref.slice(0, 4), +ref.slice(5, 7) - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
@@ -314,7 +382,9 @@ const ICONS = {
   info:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
   dots:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-  x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'
+  x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  search:'<circle cx="11" cy="11" r="7.5"/><line x1="21" y1="21" x2="16.2" y2="16.2"/>',
+  chev:'<polyline points="6 9 12 15 18 9"/>'
 };
 const ico = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
 
@@ -344,7 +414,7 @@ const API = {
     return json.data;
   }
 };
-const Store = { config: {}, categorias: [], catalogo: [], contatos: [], pin: '', mes: today().slice(0, 7) };
+const Store = { config: {}, categorias: [], catalogo: [], contatos: [], pin: '', mes: today().slice(0, 7), faixa: null };   // faixa = período personalizado { de, ate } (Painel e Lançamentos)
 const FORMAS = [['pix', 'Pix', 'Pix'], ['dinheiro', 'Dinheiro (espécie)', 'Dinheiro'], ['credito', 'Cartão de crédito', 'Crédito'],
                 ['debito', 'Cartão de débito', 'Débito'], ['transferencia', 'Transferência bancária', 'Transferência']];
 const formaCurta = v => (FORMAS.find(f => f[0] === v) || [])[2] || '';
@@ -393,7 +463,17 @@ const UI = {
   },
   modal(title, body, mount, onDismiss) {
     const m = h(`<div class="ov"><div class="sheet"><div class="sh-head"><b>${esc(title)}</b><button class="ib" data-x aria-label="Fechar">${ico('x')}</button></div><div class="sh-body"></div></div></div>`);
-    let alive = true; const ent = { dismiss: () => close(true, true) };
+    let alive = true, perguntando = false, base = '';
+    // Foto dos campos ao abrir: se algo mudou, sair (clique fora, X, Voltar) pergunta antes de perder o que foi digitado
+    const foto = () => $$('input, select, textarea', box).map(i => i.type === 'checkbox' || i.type === 'radio' ? i.checked : i.value).join('\u0001');
+    const sujo = () => alive && !box.querySelector('[data-noguard]') && foto() !== base;
+    const tenta = pop => {
+      if (!sujo()) return close(true, pop);
+      if (pop) Nav.stay({ ov: 1 });                                                        // Voltar já tirou o passo do histórico: devolve enquanto pergunta
+      if (perguntando) return; perguntando = true;
+      UI.confirm('Você tem alterações não salvas. Se sair agora, elas serão perdidas.', { title: 'Sair sem salvar?', yes: 'Descartar', no: 'Continuar editando' }).then(r => { perguntando = false; if (r) { base = foto(); close(true); } });
+    };
+    const ent = { dismiss: () => tenta(true) };
     const close = (byUser, fromPop) => {
       if (!alive) return; alive = false; UI._ovs = UI._ovs.filter(o => o !== ent);
       m.classList.remove('show'); setTimeout(() => m.remove(), 200);
@@ -402,9 +482,9 @@ const UI = {
     };
     UI._ovs.push(ent); Nav.push({ ov: 1 });
     const box = $('.sh-body', m); box.innerHTML = body;
-    m.onclick = e => { if (e.target === m || e.target.closest('[data-x]')) close(true); };
+    m.onclick = e => { if (e.target === m || e.target.closest('[data-x]')) tenta(false); };
     document.body.append(m); requestAnimationFrame(() => m.classList.add('show'));
-    if (mount) mount(box, close); return close;
+    if (mount) mount(box, close); base = foto(); return close;
   },
   /** Resolve true (confirmou), false (recusou) ou null (fechou sem escolher). */
   confirm(msg, o) {
@@ -448,11 +528,40 @@ function bindSeg(root, s, cb) {
 function monthBar(onChange) {
   const [y, m] = Store.mes.split('-').map(Number);
   const label = new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  const el = h(`<div class="mbar"><button class="ib" data-d="-1" aria-label="Mês anterior">‹</button><span>${label}</span><button class="ib" data-d="1" aria-label="Próximo mês">›</button></div>`);
+  const el = Store.faixa
+    ? h(`<div class="mbar faixa"><span>${faixaLabel(Store.faixa)}</span><button class="ib txt" data-per>Alterar</button><button class="ib" data-limpar aria-label="Voltar ao mês">${ico('x')}</button></div>`)
+    : h(`<div class="mbar"><button class="ib" data-d="-1" aria-label="Mês anterior">‹</button><span>${label}</span><button class="ib" data-d="1" aria-label="Próximo mês">›</button><button class="ib txt" data-per>Período</button></div>`);
   el.onclick = e => {
+    if (e.target.closest('[data-per]')) return Periodo.abrir(onChange);
+    if (e.target.closest('[data-limpar]')) { Store.faixa = null; return onChange(); }
     const b = e.target.closest('[data-d]'); if (!b) return;
     const d = new Date(y, m - 1 + Number(b.dataset.d), 1);
     Store.mes = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; onChange();
+  };
+  return el;
+}
+
+/** Rótulo curto do período para a pílula: "Dez 2026" ou "01/12 – 15/12". */
+function periodoCurto(ref) {
+  if (Store.faixa) return faixaLabel(Store.faixa).replace(/\/(\d{4})/g, '');
+  const mm = ref || Store.mes;
+  if (/^\d{4}$/.test(mm)) return mm;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(mm)) return fmtDate(mm).slice(0, 5) + '/' + mm.slice(2, 4);
+  const nm = MESES[+mm.slice(5, 7) - 1]; return nm[0].toUpperCase() + nm.slice(1) + ' ' + mm.slice(0, 4);
+}
+/** Cabeçalho compacto (uma linha): título + lupa (busca sempre à mão) + período. No desktop o campo de busca fica sempre aberto. */
+function topo({ titulo, busca, idBusca, placeholder, periodo, acao }) {
+  const tem = typeof busca === 'string';
+  const el = h(`<div class="head2"><h1>${esc(titulo)}</h1><div class="h2-act">
+    ${tem ? `<button class="ib lupa" aria-label="Buscar" aria-expanded="${busca ? 'true' : 'false'}">${ico('search')}</button>` : ''}
+    ${periodo ? `<button class="pill" data-per aria-label="Escolher período">${esc(periodo)}${ico('chev')}</button>` : ''}${acao || ''}</div>
+    ${tem ? `<div class="sbox${busca ? ' open' : ''}">${ico('search')}<input id="${idBusca}" type="search" placeholder="${esc(placeholder || 'Buscar')}" value="${esc(busca)}" autocomplete="off" aria-label="${esc(placeholder || 'Buscar')}"></div>` : ''}</div>`);
+  const lupa = $('.lupa', el);
+  if (lupa) lupa.onclick = () => {
+    const box = $('.sbox', el), inp = $('input', box);
+    if (box.classList.contains('open') && !inp.value) box.classList.remove('open'); else box.classList.add('open');
+    lupa.setAttribute('aria-expanded', String(box.classList.contains('open')));
+    if (box.classList.contains('open')) inp.focus();
   };
   return el;
 }
@@ -556,7 +665,7 @@ const App = {
 <script>
 /** Versão desta TELA. Igual à do servidor (Version.gs) e à do package.json: um teste confere.
  *  minServidor = menor versão do servidor com a qual esta tela funciona (aumente quando a tela passar a exigir algo novo). */
-const APP_INFO = { versao: '1.12.2', data: '2026-12-01', minServidor: '1.12.0', desenvolvedor: 'DevDias Tech Solutions' };
+const APP_INFO = { versao: '1.13.0', data: '2026-12-01', minServidor: '1.12.0', desenvolvedor: 'DevDias Tech Solutions' };
 
 /** Compara versões "a.b.c": -1, 0 ou 1. Vazio/indefinido é mais antigo que qualquer versão. */
 function cmpVersao(a, b) {
@@ -773,14 +882,18 @@ const brlCurto = n => n.toLocaleString('pt-BR', { style: 'currency', currency: '
 
 App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
   async render(v) {
-    v.append(h(`<div class="head"><div><h1>Painel</h1><small>Fechamento do caixa: o que foi pago e recebido, na data do pagamento</small></div></div>`));
-    const p = Dash.periodo, ref = Dash.ref(), hoje = today();
-    const barra = h(`<div><div class="seg" style="margin-bottom:10px">${[['dia', 'Dia'], ['mes', 'Mês'], ['ano', 'Ano']].map(([k, t]) => `<button data-periodo="${k}" class="${p === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-      <div class="mbar"><button class="ib" data-shift="-1" aria-label="Período anterior">‹</button><span>${periodLabel(p, ref)}</span><button class="ib" data-shift="1" aria-label="Próximo período">›</button></div></div>`);
+    Dash.periodo = Store.faixa ? 'intervalo' : (Dash.periodo === 'intervalo' ? 'mes' : Dash.periodo);   // o período personalizado vale para o app todo
+    const p = Dash.periodo, ref = p === 'intervalo' ? '' : Dash.ref(), hoje = today();
+    v.append(topo({ titulo: 'Painel', periodo: periodoCurto(p === 'intervalo' ? '' : ref) }));
+    $('[data-per]', v).onclick = () => Periodo.abrir(() => { if (!Store.faixa) Dash.periodo = 'mes'; App.refresh(); });
+    const barra = h(`<div class="pbar"><div class="seg compact">${[['dia', 'Dia'], ['mes', 'Mês'], ['ano', 'Ano']].map(([k, t]) => `<button data-periodo="${k}" class="${p === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+      ${p === 'intervalo' ? `<button class="chip-t on" data-per>${esc(faixaLabel(Store.faixa))}</button>`
+        : `<span class="plabel">${esc(periodLabel(p, ref))}</span><button class="ib" data-shift="-1" aria-label="Período anterior">‹</button><button class="ib" data-shift="1" aria-label="Próximo período">›</button>`}</div>`);
     barra.addEventListener('click', e => {
       const t = e.target.closest('[data-periodo]'), sh = e.target.closest('[data-shift]');
+      if (e.target.closest('[data-per]') || (t && t.dataset.periodo === 'intervalo')) return Periodo.abrir(() => { if (!Store.faixa) Dash.periodo = 'mes'; App.refresh(); });
       if (t && t.dataset.periodo !== p) {
-        const novo = t.dataset.periodo;
+        const novo = t.dataset.periodo; Store.faixa = null;
         if (novo === 'dia') Dash.dia = Store.mes === hoje.slice(0, 7) ? hoje : Store.mes + '-01';
         if (novo === 'ano') Dash.ano = Store.mes.slice(0, 4);
         if (novo === 'mes' && p === 'dia' && Dash.dia) Store.mes = Dash.dia.slice(0, 7);
@@ -790,9 +903,9 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
     });
     v.append(barra);
 
-    const d = await API.call('dashboard.summary', { periodo: p, ref, hoje });
-    const de = { dia: 'do dia', mes: 'do mês', ano: 'do ano' }[p], titulo = { dia: 'Últimos 7 dias', mes: 'Últimos 6 meses', ano: `Mês a mês em ${ref}` }[p];
-    const draw = wrap => { const W = Math.floor(wrap.clientWidth); if (W >= 120) wrap.innerHTML = lineChartSvg(d.serie, W, { valores: p !== 'ano' }); };
+    const d = await API.call('dashboard.summary', { periodo: p, ref, hoje, de: Store.faixa ? Store.faixa.de : undefined, ate: Store.faixa ? Store.faixa.ate : undefined });
+    const de = { dia: 'do dia', mes: 'do mês', ano: 'do ano', intervalo: 'do período' }[p], titulo = { dia: 'Últimos 7 dias', mes: 'Últimos 6 meses', ano: `Mês a mês em ${ref}`, intervalo: 'No período' }[p];
+    const draw = wrap => { const W = Math.floor(wrap.clientWidth); if (W >= 120) wrap.innerHTML = lineChartSvg(d.serie, W, { valores: p !== 'ano' && d.serie.length <= 8 }); };
     const maxCat = Math.max(1, ...d.porCategoria.map(c => c.total));
     const cats = d.porCategoria.length ? d.porCategoria.map(c =>
       `<div class="cat-row"><span class="nm">${esc(c.nome)}</span><span>${brl(c.total)}</span></div>
@@ -1299,19 +1412,23 @@ const Lanc = {
 App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20,
   async render(v) {
     const soPend = Lanc.situacao === 'pendente';
-    v.append(h(`<div class="head"><div><h1>Lançamentos</h1><small>${soPend ? 'Contas em aberto, do vencimento mais próximo ao mais distante' : 'Entradas e saídas do período'}</small></div></div>`));
-    if (!soPend) v.append(monthBar(() => App.refresh()));
+    v.append(topo({ titulo: 'Lançamentos', busca: Lanc.busca, idBusca: 'l-busca', placeholder: 'Buscar cliente ou item', periodo: soPend ? '' : periodoCurto() }));
+    $('[data-per]', v) && ($('[data-per]', v).onclick = () => Periodo.abrir(() => App.refresh()));
+    const saldoBox = h('<div class="saldo-card"></div>');
+    v.append(saldoBox);
     // Contagens dos chips: Todas/Realizadas = mês; Pendentes = todas as contas em aberto (é o que a lista mostra)
-    const [doMes, abertas] = await Promise.all([API.call('lancamentos.list', { mes: Store.mes, tipo: Lanc.tipo, por: 'venda' }), API.call('lancamentos.list', { tipo: Lanc.tipo, status: 'pendente', por: 'venda' })]);
-    v.append(h(`<div class="tabs" data-f="tipo"><button data-v="">Tudo</button><button data-v="entrada">Entradas</button><button data-v="saida">Saídas</button></div>`));
+    const [doMes, abertas] = await Promise.all([API.call('lancamentos.list', Object.assign({ tipo: Lanc.tipo, por: 'venda' }, Store.faixa ? { de: Store.faixa.de, ate: Store.faixa.ate } : { mes: Store.mes })), API.call('lancamentos.list', { tipo: Lanc.tipo, status: 'pendente', por: 'venda' })]);
     const rs = rotSituacao(Lanc.tipo);
-    v.append(h(`<div class="chips" data-f="situacao"><button data-v="">Todas ${doMes.length}</button><button data-v="pendente">${rs.aberto} ${abertas.length}</button><button data-v="pago">${rs.chipPago} ${doMes.filter(r => r.status === 'pago').length}</button></div>`));
-    bindSeg(v, Lanc, () => App.refresh());
     const base = soPend ? abertas : Lanc.situacao === 'pago' ? doMes.filter(r => r.status === 'pago') : doMes;
-    v.append(h(`<div class="busca"><input id="l-busca" type="search" placeholder="Buscar cliente ou item" value="${esc(Lanc.busca)}" autocomplete="off"><button class="chip-t ${Lanc.soEntregas ? 'on' : ''}" data-entregas>Entregas ${base.filter(temEntrega).length}</button></div>`));
+    v.append(h(`<div class="hs"><div class="chips" data-f="tipo"><button data-v="">Tudo</button><button data-v="entrada">Entradas</button><button data-v="saida">Saídas</button></div><i class="sep"></i>
+      <div class="chips" data-f="situacao"><button data-v="pendente">${rs.aberto} ${abertas.length}</button><button data-v="pago">${rs.chipPago} ${doMes.filter(r => r.status === 'pago').length}</button></div><i class="sep"></i>
+      <div class="chips"><button class="${Lanc.soEntregas ? 'on' : ''}" data-entregas>Entregas ${base.filter(temEntrega).length}</button></div></div>`));
+    // tocar de novo na situação ativa desliga o filtro (antes havia o chip "Todas")
+    v.addEventListener('click', ev => { const b = ev.target.closest('.chips[data-f="situacao"] button'); if (b && b.dataset.v === Lanc.situacao) { ev.stopImmediatePropagation(); Lanc.situacao = ''; App.refresh(); } }, true);
+    bindSeg(v, Lanc, () => App.refresh());
     let rows = lancFiltra(base, Lanc.busca, Lanc.soEntregas);
     const hoje = today();
-    const list = h('<div class="list"></div>'), totalBox = h('<div class="totais"></div>');
+    const list = h('<div class="list"></div>');
     const itemHtml = l => {
       const c = catOf(l.categoria_id), e = l.tipo === 'entrada', dt = l.vencimento || l.data;
       const quando = l.status === 'pendente' ? (() => { const i = vencInfo(dt, hoje); return `<span class="due ${i.cls}">${i.texto}</span>`; })() : (e ? 'Recebido ' : 'Pago ') + fmtDate(l.data_pagamento || dt);
@@ -1332,11 +1449,12 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
     const pinta = () => {
       const vis = Lanc.soEntregas ? lancSoEntregas(rows) : rows, t = lancTotais(vis), so = Lanc.tipo, agrupa = !Lanc.busca && !Lanc.soEntregas;
       const un = Lanc.busca ? vis.reduce((n, r) => n + (r.tipo === 'entrada' && !r.venda_id && r.pedido_id ? Number(r.quantidade) || 0 : 0), 0) : 0;
-      totalBox.hidden = !vis.length;
-      totalBox.innerHTML = `<small>${Lanc.soEntregas ? "Total de entregas" : "Total filtrado"} · ${t.n} lançamento${t.n === 1 ? '' : 's'}${un ? ` · ${qtdFmt(Math.round(un * 1000) / 1000)} un.` : ''}</small><div class="tot-row">${so !== 'saida' ? `<span>Entradas<b class="pos">${brl(t.entradas)}</b></span>` : ''}${so !== 'entrada' ? `<span>Saídas<b class="neg">${brl(t.saidas)}</b></span>` : ''}${so === '' ? `<span>Saldo<b class="${t.saldo < 0 ? 'neg' : 'pos'}">${sinal(t.saldo)}</b></span>` : ''}</div>`;
+      const grande = so === 'entrada' ? t.entradas : so === 'saida' ? t.saidas : t.saldo;
+      const rotulo = Lanc.soEntregas ? 'Total de entregas' : Lanc.busca ? 'Total filtrado' : soPend ? 'Em aberto' : so === 'entrada' ? 'Entradas do período' : so === 'saida' ? 'Saídas do período' : 'Saldo do período';
+      saldoBox.innerHTML = `<small>${rotulo} · ${t.n} lançamento${t.n === 1 ? '' : 's'}${un ? ` · ${qtdFmt(Math.round(un * 1000) / 1000)} un.` : ''}</small><b class="big">${so === '' ? sinal(grande) : brl(grande)}</b>
+        <span class="sub2">${so !== 'saida' ? `<span>${ico('up')} Entradas <b>${brl(t.entradas)}</b></span>` : ''}${so !== 'entrada' ? `<span>${ico('down')} Saídas <b>${brl(t.saidas)}</b></span>` : ''}</span>`;
       list.innerHTML = vis.length ? lancGrupos(vis).map(g => `<div class="dia"><span>${diaCurto(g.data)}</span><b class="${g.totais.saldo < 0 ? 'neg' : 'pos'}">${so === 'entrada' ? brl(g.totais.entradas) : so === 'saida' ? brl(g.totais.saidas) : sinal(g.totais.saldo)}</b></div>` + (agrupa ? lancPedidos(g.itens) : g.itens).map(itemHtml).join('')).join('')
       : `<div class="empty">${Lanc.busca || Lanc.soEntregas ? 'Nada encontrado com esse filtro.' : soPend ? 'Nenhuma conta em aberto.' : 'Nenhum lançamento neste período.<br>Toque em + para registrar o primeiro.'}</div>`; };
-    v.append(totalBox);
     pinta();
     $('#l-busca', v).oninput = ev => { Lanc.busca = ev.target.value; rows = lancFiltra(base, Lanc.busca, Lanc.soEntregas); pinta(); };
     $('[data-entregas]', v).onclick = () => { Lanc.soEntregas = !Lanc.soEntregas; App.refresh(); };
@@ -1387,9 +1505,8 @@ const Catalogo = {
 
 App.register({ id: 'catalogo', group: 'cadastros', label: 'Catálogo', icon: 'box', order: 25,
   async render(v) {
-    v.append(h(`<div class="head"><div><h1>Catálogo</h1><small>Produtos, serviços e despesas para lançar mais rápido</small></div><button class="btn primary" data-add>${ico('plus')} Novo item</button></div>`));
+    v.append(topo({ titulo: 'Catálogo', busca: Catalogo.q, idBusca: 'k-busca', placeholder: 'Buscar no catálogo', acao: `<button class="btn primary" data-add>${ico('plus')} Novo item</button>` }));
     v.append(h(`<div class="seg" data-f="filtro"><button data-v="entrada">Produtos e serviços</button><button data-v="saida">Despesas</button></div>`));
-    v.append(h(`<label><input id="k-busca" type="search" placeholder="Buscar no catálogo" autocomplete="off" aria-label="Buscar no catálogo"></label>`));
     const list = h('<div class="list"></div>'); v.append(list);
     await Catalogo.reload();
     const paint = () => {
@@ -1401,7 +1518,6 @@ App.register({ id: 'catalogo', group: 'cadastros', label: 'Catálogo', icon: 'bo
         : `<div class="empty">${Catalogo.q ? 'Nenhum item encontrado.' : 'Nenhum item cadastrado.<br>Cadastre aqui ou salve ao lançar algo digitado manualmente.'}</div>`;
     };
     bindSeg(v, Catalogo, paint); paint();
-    $('#k-busca', v).value = Catalogo.q;
     v.addEventListener('input', e => { if (e.target.id === 'k-busca') { Catalogo.q = e.target.value; paint(); } });
     v.addEventListener('click', e => {
       if (e.target.closest('[data-add]')) Catalogo.form();
@@ -1446,9 +1562,8 @@ const Contatos = {
 
 App.register({ id: 'contatos', group: 'cadastros', label: 'Contatos', icon: 'users', order: 27,
   async render(v) {
-    v.append(h(`<div class="head"><div><h1>Contatos</h1><small>Clientes e fornecedores em um só cadastro</small></div><button class="btn primary" data-add>${ico('plus')} Novo contato</button></div>`));
+    v.append(topo({ titulo: 'Contatos', busca: Contatos.q, idBusca: 't-busca', placeholder: 'Buscar contato', acao: `<button class="btn primary" data-add>${ico('plus')} Novo contato</button>` }));
     v.append(h(`<div class="seg" data-f="filtro"><button data-v="">Todos</button><button data-v="cliente">Clientes</button><button data-v="fornecedor">Fornecedores</button></div>`));
-    v.append(h(`<label><input id="t-busca" type="search" placeholder="Buscar contato" autocomplete="off" aria-label="Buscar contato"></label>`));
     const list = h('<div class="list"></div>'); v.append(list);
     await Contatos.reload();
     const paint = () => {
@@ -1460,7 +1575,6 @@ App.register({ id: 'contatos', group: 'cadastros', label: 'Contatos', icon: 'use
         : `<div class="empty">${Contatos.q ? 'Nenhum contato encontrado.' : 'Nenhum contato cadastrado.<br>Cadastre aqui ou salve ao lançar um nome digitado manualmente.'}</div>`;
     };
     bindSeg(v, Contatos, paint); paint();
-    $('#t-busca', v).value = Contatos.q;
     v.addEventListener('input', e => { if (e.target.id === 't-busca') { Contatos.q = e.target.value; paint(); } });
     v.addEventListener('click', e => {
       if (e.target.closest('[data-add]')) Contatos.form();

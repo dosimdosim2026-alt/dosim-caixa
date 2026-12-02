@@ -67,14 +67,18 @@ const brlCurto = n => n.toLocaleString('pt-BR', { style: 'currency', currency: '
 
 App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
   async render(v) {
-    v.append(h(`<div class="head"><div><h1>Painel</h1><small>Fechamento do caixa: o que foi pago e recebido, na data do pagamento</small></div></div>`));
-    const p = Dash.periodo, ref = Dash.ref(), hoje = today();
-    const barra = h(`<div><div class="seg" style="margin-bottom:10px">${[['dia', 'Dia'], ['mes', 'Mês'], ['ano', 'Ano']].map(([k, t]) => `<button data-periodo="${k}" class="${p === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-      <div class="mbar"><button class="ib" data-shift="-1" aria-label="Período anterior">‹</button><span>${periodLabel(p, ref)}</span><button class="ib" data-shift="1" aria-label="Próximo período">›</button></div></div>`);
+    Dash.periodo = Store.faixa ? 'intervalo' : (Dash.periodo === 'intervalo' ? 'mes' : Dash.periodo);   // o período personalizado vale para o app todo
+    const p = Dash.periodo, ref = p === 'intervalo' ? '' : Dash.ref(), hoje = today();
+    v.append(topo({ titulo: 'Painel', periodo: periodoCurto(p === 'intervalo' ? '' : ref) }));
+    $('[data-per]', v).onclick = () => Periodo.abrir(() => { if (!Store.faixa) Dash.periodo = 'mes'; App.refresh(); });
+    const barra = h(`<div class="pbar"><div class="seg compact">${[['dia', 'Dia'], ['mes', 'Mês'], ['ano', 'Ano']].map(([k, t]) => `<button data-periodo="${k}" class="${p === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+      ${p === 'intervalo' ? `<button class="chip-t on" data-per>${esc(faixaLabel(Store.faixa))}</button>`
+        : `<span class="plabel">${esc(periodLabel(p, ref))}</span><button class="ib" data-shift="-1" aria-label="Período anterior">‹</button><button class="ib" data-shift="1" aria-label="Próximo período">›</button>`}</div>`);
     barra.addEventListener('click', e => {
       const t = e.target.closest('[data-periodo]'), sh = e.target.closest('[data-shift]');
+      if (e.target.closest('[data-per]') || (t && t.dataset.periodo === 'intervalo')) return Periodo.abrir(() => { if (!Store.faixa) Dash.periodo = 'mes'; App.refresh(); });
       if (t && t.dataset.periodo !== p) {
-        const novo = t.dataset.periodo;
+        const novo = t.dataset.periodo; Store.faixa = null;
         if (novo === 'dia') Dash.dia = Store.mes === hoje.slice(0, 7) ? hoje : Store.mes + '-01';
         if (novo === 'ano') Dash.ano = Store.mes.slice(0, 4);
         if (novo === 'mes' && p === 'dia' && Dash.dia) Store.mes = Dash.dia.slice(0, 7);
@@ -84,9 +88,9 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
     });
     v.append(barra);
 
-    const d = await API.call('dashboard.summary', { periodo: p, ref, hoje });
-    const de = { dia: 'do dia', mes: 'do mês', ano: 'do ano' }[p], titulo = { dia: 'Últimos 7 dias', mes: 'Últimos 6 meses', ano: `Mês a mês em ${ref}` }[p];
-    const draw = wrap => { const W = Math.floor(wrap.clientWidth); if (W >= 120) wrap.innerHTML = lineChartSvg(d.serie, W, { valores: p !== 'ano' }); };
+    const d = await API.call('dashboard.summary', { periodo: p, ref, hoje, de: Store.faixa ? Store.faixa.de : undefined, ate: Store.faixa ? Store.faixa.ate : undefined });
+    const de = { dia: 'do dia', mes: 'do mês', ano: 'do ano', intervalo: 'do período' }[p], titulo = { dia: 'Últimos 7 dias', mes: 'Últimos 6 meses', ano: `Mês a mês em ${ref}`, intervalo: 'No período' }[p];
+    const draw = wrap => { const W = Math.floor(wrap.clientWidth); if (W >= 120) wrap.innerHTML = lineChartSvg(d.serie, W, { valores: p !== 'ano' && d.serie.length <= 8 }); };
     const maxCat = Math.max(1, ...d.porCategoria.map(c => c.total));
     const cats = d.porCategoria.length ? d.porCategoria.map(c =>
       `<div class="cat-row"><span class="nm">${esc(c.nome)}</span><span>${brl(c.total)}</span></div>

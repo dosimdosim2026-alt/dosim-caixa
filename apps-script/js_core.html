@@ -22,6 +22,43 @@ function periodShift(periodo, ref, n) {
   if (periodo === 'ano') return String(+ref + n);
   return addMonthsISO(ref + '-01', n).slice(0, 7);
 }
+/* ===== Período personalizado (de / até), compartilhado entre Painel e Lançamentos ===== */
+const dataBR = iso => String(iso).split('-').reverse().join('/');
+const faixaLabel = f => (f.de === f.ate ? dataBR(f.de) : dataBR(f.de) + ' – ' + dataBR(f.ate));
+/** Atalhos prontos: o usuário quase nunca precisa digitar datas. */
+function periodoPresets(hoje) {
+  const y = +hoje.slice(0, 4), m = +hoje.slice(5, 7), ult = (yy, mm) => isoFromDate(new Date(yy, mm, 0)), pm = new Date(y, m - 2, 1);
+  return [
+    { id: 'hoje', label: 'Hoje', de: hoje, ate: hoje }, { id: 'ontem', label: 'Ontem', de: addDaysISO(hoje, -1), ate: addDaysISO(hoje, -1) },
+    { id: '7d', label: 'Últimos 7 dias', de: addDaysISO(hoje, -6), ate: hoje }, { id: '30d', label: 'Últimos 30 dias', de: addDaysISO(hoje, -29), ate: hoje },
+    { id: 'mes', label: 'Este mês', de: `${y}-${pad(m)}-01`, ate: ult(y, m) },
+    { id: 'mespassado', label: 'Mês passado', de: isoFromDate(pm), ate: ult(pm.getFullYear(), pm.getMonth() + 1) },
+    { id: 'ano', label: 'Este ano', de: `${y}-01-01`, ate: `${y}-12-31` }
+  ];
+}
+function faixaErro(de, ate) {
+  if (!de || !ate) return 'Informe as datas inicial e final.';
+  if (de > ate) return 'A data inicial não pode ser depois da final.';
+  if ((new Date(ate + 'T12:00:00') - new Date(de + 'T12:00:00')) / 864e5 > 365) return 'Período máximo: 1 ano.';
+  return '';
+}
+const Periodo = {
+  /** Janela com atalhos + De/Até. onChange roda depois de aplicar ou limpar. */
+  abrir(onChange) {
+    const f = Store.faixa || { de: '', ate: '' }, hoje = today();
+    const body = `<div class="chips-per" data-noguard>${periodoPresets(hoje).map(p => `<button class="chip-t" data-p="${p.id}">${p.label}</button>`).join('')}</div>
+      <label style="margin-top:12px">Mês<input id="p-mes" type="month" value="${esc(Store.faixa ? '' : Store.mes)}"></label>
+      <div class="two" style="margin-top:12px"><label>De<input id="p-de" type="date" value="${esc(f.de)}"></label><label>Até<input id="p-ate" type="date" value="${esc(f.ate)}"></label></div>
+      <div class="row end" style="flex-wrap:wrap">${Store.faixa ? '<button class="btn" data-limpar>Voltar ao mês</button>' : ''}<button class="btn primary" data-aplicar>Aplicar</button></div>`;
+    UI.modal('Período', body, (box, close) => box.addEventListener('click', e => {
+      const p = e.target.closest('[data-p]'), ap = e.target.closest('[data-aplicar]'), lp = e.target.closest('[data-limpar]');
+      if (p) { const x = periodoPresets(hoje).find(i => i.id === p.dataset.p); $('#p-de', box).value = x.de; $('#p-ate', box).value = x.ate; $('#p-mes', box).value = ''; $$('[data-p]', box).forEach(b => b.classList.toggle('on', b === p)); }
+      if (ap && !$('#p-de', box).value && !$('#p-ate', box).value && /^\d{4}-\d{2}$/.test($('#p-mes', box).value)) { const mes = $('#p-mes', box).value; Store.faixa = null; Store.mes = mes; close(); return onChange(); }
+      if (ap) { const de = $('#p-de', box).value, ate = $('#p-ate', box).value, er = faixaErro(de, ate); if (er) return UI.toast(er, true); Store.faixa = { de, ate }; close(); onChange(); }
+      if (lp) { Store.faixa = null; close(); onChange(); }
+    }));
+  }
+};
 function periodLabel(periodo, ref) {
   if (periodo === 'ano') return String(ref);
   if (periodo === 'mes') return new Date(+ref.slice(0, 4), +ref.slice(5, 7) - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
@@ -78,7 +115,9 @@ const ICONS = {
   info:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
   dots:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-  x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'
+  x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  search:'<circle cx="11" cy="11" r="7.5"/><line x1="21" y1="21" x2="16.2" y2="16.2"/>',
+  chev:'<polyline points="6 9 12 15 18 9"/>'
 };
 const ico = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
 
@@ -108,7 +147,7 @@ const API = {
     return json.data;
   }
 };
-const Store = { config: {}, categorias: [], catalogo: [], contatos: [], pin: '', mes: today().slice(0, 7) };
+const Store = { config: {}, categorias: [], catalogo: [], contatos: [], pin: '', mes: today().slice(0, 7), faixa: null };   // faixa = período personalizado { de, ate } (Painel e Lançamentos)
 const FORMAS = [['pix', 'Pix', 'Pix'], ['dinheiro', 'Dinheiro (espécie)', 'Dinheiro'], ['credito', 'Cartão de crédito', 'Crédito'],
                 ['debito', 'Cartão de débito', 'Débito'], ['transferencia', 'Transferência bancária', 'Transferência']];
 const formaCurta = v => (FORMAS.find(f => f[0] === v) || [])[2] || '';
@@ -157,7 +196,17 @@ const UI = {
   },
   modal(title, body, mount, onDismiss) {
     const m = h(`<div class="ov"><div class="sheet"><div class="sh-head"><b>${esc(title)}</b><button class="ib" data-x aria-label="Fechar">${ico('x')}</button></div><div class="sh-body"></div></div></div>`);
-    let alive = true; const ent = { dismiss: () => close(true, true) };
+    let alive = true, perguntando = false, base = '';
+    // Foto dos campos ao abrir: se algo mudou, sair (clique fora, X, Voltar) pergunta antes de perder o que foi digitado
+    const foto = () => $$('input, select, textarea', box).map(i => i.type === 'checkbox' || i.type === 'radio' ? i.checked : i.value).join('\u0001');
+    const sujo = () => alive && !box.querySelector('[data-noguard]') && foto() !== base;
+    const tenta = pop => {
+      if (!sujo()) return close(true, pop);
+      if (pop) Nav.stay({ ov: 1 });                                                        // Voltar já tirou o passo do histórico: devolve enquanto pergunta
+      if (perguntando) return; perguntando = true;
+      UI.confirm('Você tem alterações não salvas. Se sair agora, elas serão perdidas.', { title: 'Sair sem salvar?', yes: 'Descartar', no: 'Continuar editando' }).then(r => { perguntando = false; if (r) { base = foto(); close(true); } });
+    };
+    const ent = { dismiss: () => tenta(true) };
     const close = (byUser, fromPop) => {
       if (!alive) return; alive = false; UI._ovs = UI._ovs.filter(o => o !== ent);
       m.classList.remove('show'); setTimeout(() => m.remove(), 200);
@@ -166,9 +215,9 @@ const UI = {
     };
     UI._ovs.push(ent); Nav.push({ ov: 1 });
     const box = $('.sh-body', m); box.innerHTML = body;
-    m.onclick = e => { if (e.target === m || e.target.closest('[data-x]')) close(true); };
+    m.onclick = e => { if (e.target === m || e.target.closest('[data-x]')) tenta(false); };
     document.body.append(m); requestAnimationFrame(() => m.classList.add('show'));
-    if (mount) mount(box, close); return close;
+    if (mount) mount(box, close); base = foto(); return close;
   },
   /** Resolve true (confirmou), false (recusou) ou null (fechou sem escolher). */
   confirm(msg, o) {
@@ -212,11 +261,40 @@ function bindSeg(root, s, cb) {
 function monthBar(onChange) {
   const [y, m] = Store.mes.split('-').map(Number);
   const label = new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  const el = h(`<div class="mbar"><button class="ib" data-d="-1" aria-label="Mês anterior">‹</button><span>${label}</span><button class="ib" data-d="1" aria-label="Próximo mês">›</button></div>`);
+  const el = Store.faixa
+    ? h(`<div class="mbar faixa"><span>${faixaLabel(Store.faixa)}</span><button class="ib txt" data-per>Alterar</button><button class="ib" data-limpar aria-label="Voltar ao mês">${ico('x')}</button></div>`)
+    : h(`<div class="mbar"><button class="ib" data-d="-1" aria-label="Mês anterior">‹</button><span>${label}</span><button class="ib" data-d="1" aria-label="Próximo mês">›</button><button class="ib txt" data-per>Período</button></div>`);
   el.onclick = e => {
+    if (e.target.closest('[data-per]')) return Periodo.abrir(onChange);
+    if (e.target.closest('[data-limpar]')) { Store.faixa = null; return onChange(); }
     const b = e.target.closest('[data-d]'); if (!b) return;
     const d = new Date(y, m - 1 + Number(b.dataset.d), 1);
     Store.mes = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; onChange();
+  };
+  return el;
+}
+
+/** Rótulo curto do período para a pílula: "Dez 2026" ou "01/12 – 15/12". */
+function periodoCurto(ref) {
+  if (Store.faixa) return faixaLabel(Store.faixa).replace(/\/(\d{4})/g, '');
+  const mm = ref || Store.mes;
+  if (/^\d{4}$/.test(mm)) return mm;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(mm)) return fmtDate(mm).slice(0, 5) + '/' + mm.slice(2, 4);
+  const nm = MESES[+mm.slice(5, 7) - 1]; return nm[0].toUpperCase() + nm.slice(1) + ' ' + mm.slice(0, 4);
+}
+/** Cabeçalho compacto (uma linha): título + lupa (busca sempre à mão) + período. No desktop o campo de busca fica sempre aberto. */
+function topo({ titulo, busca, idBusca, placeholder, periodo, acao }) {
+  const tem = typeof busca === 'string';
+  const el = h(`<div class="head2"><h1>${esc(titulo)}</h1><div class="h2-act">
+    ${tem ? `<button class="ib lupa" aria-label="Buscar" aria-expanded="${busca ? 'true' : 'false'}">${ico('search')}</button>` : ''}
+    ${periodo ? `<button class="pill" data-per aria-label="Escolher período">${esc(periodo)}${ico('chev')}</button>` : ''}${acao || ''}</div>
+    ${tem ? `<div class="sbox${busca ? ' open' : ''}">${ico('search')}<input id="${idBusca}" type="search" placeholder="${esc(placeholder || 'Buscar')}" value="${esc(busca)}" autocomplete="off" aria-label="${esc(placeholder || 'Buscar')}"></div>` : ''}</div>`);
+  const lupa = $('.lupa', el);
+  if (lupa) lupa.onclick = () => {
+    const box = $('.sbox', el), inp = $('input', box);
+    if (box.classList.contains('open') && !inp.value) box.classList.remove('open'); else box.classList.add('open');
+    lupa.setAttribute('aria-expanded', String(box.classList.contains('open')));
+    if (box.classList.contains('open')) inp.focus();
   };
   return el;
 }

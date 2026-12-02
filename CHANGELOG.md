@@ -3,6 +3,20 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.13.0] - 2026-12-01
+
+### Novo — layout compacto no celular (Opção 2) e período em todas as telas
+- **Cabeçalho de uma linha:** título + **lupa (ícone SVG)** + **pílula de período** ("Nov 2026 ▾"). Substitui o título com subtítulo, a barra do mês e a linha inteira de busca.
+- **Busca sempre à mão:** Lançamentos, Catálogo e Contatos têm a lupa no cabeçalho (toque abre o campo; com texto digitado ele fica aberto). No **desktop** o campo de busca fica sempre visível.
+- **Período funcionando e visível:** a pílula abre a janela com atalhos (Hoje, Ontem, 7 e 30 dias, Este mês, Mês passado, Este ano), **escolha de mês** e De/Até. Vale para Painel e Lançamentos.
+- **Lançamentos:** cartão de **saldo do período** em destaque (entradas e saídas) e **chips numa linha só que rola** (Tudo · Entradas · Saídas | A receber · Recebidas | Entregas). Tocar de novo na situação ativa desliga o filtro. Lista mais densa.
+- **Painel:** Dia/Mês/Ano e ‹ › numa linha só; sem subtítulo.
+- Testes: `tests/static/layout-compacto.test.js` (REG-024).
+
+### Correções
+- **Clique fora, X ou Voltar com algo digitado agora pergunta "Sair sem salvar?"** (Continuar editando / Descartar), evitando perder o que já foi lançado. Sem alterações, fecha direto. Teste: `tests/static/sair-sem-salvar.test.js` (REG-025).
+- Só o app (PWA) muda; o Apps Script segue igual (`minServidor` 1.12.0).
+
 ## [1.12.2] - 2026-12-01
 
 ### Correções

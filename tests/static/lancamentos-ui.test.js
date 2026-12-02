@@ -9,12 +9,12 @@ const lê = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const lanc = lê('apps-script/js_lancamentos.html'), dash = lê('apps-script/js_dashboard.html'), css = lê('apps-script/css.html'), core = lê('apps-script/js_core.html');
 
 describe('Lançamentos — filtros: abas (tipo) + chips com contagem (situação)', () => {
-  test('o tipo é uma barra de abas e a situação são chips, não mais duas barras iguais', () => {
-    assert.match(lanc, /class="tabs" data-f="tipo"/); assert.match(lanc, /class="chips" data-f="situacao"/);
+  test('tipo e situação são grupos de chips numa linha que rola (layout compacto)', () => {
+    assert.match(lanc, /class="chips" data-f="tipo"/); assert.match(lanc, /class="chips" data-f="situacao"/);
     assert.ok(!/class="seg" data-f="situacao"/.test(lanc)); assert.ok(!/class="seg" data-f="tipo"><button data-v="">Todos/.test(lanc));
   });
-  test('rótulos claros: "Tudo" nas abas e contagens nos chips', () => {
-    assert.match(lanc, /<button data-v="">Tudo<\/button>/); assert.match(lanc, /Todas \$\{/); assert.match(lanc, /\$\{rs\.aberto\} \$\{/); assert.match(lanc, /\$\{rs\.chipPago\} \$\{/);
+  test('rótulos claros: "Tudo" no tipo e contagens nos chips', () => {
+    assert.match(lanc, /<button data-v="">Tudo<\/button>/); assert.match(lanc, /\$\{rs\.aberto\} \$\{/); assert.match(lanc, /\$\{rs\.chipPago\} \$\{/);
   });
   test('o CSS tem .tabs e .chips e o bindSeg também liga esses grupos', () => {
     assert.match(css, /\.tabs\{/); assert.match(css, /\.chips\{/); assert.match(core, /\.tabs\[data-f\]/); assert.match(core, /\.chips\[data-f\]/);
