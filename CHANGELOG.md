@@ -3,6 +3,15 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.13.1] - 2026-12-02
+
+### Novo — Lançamentos com visual próprio para desktop e resumo sem ambiguidade
+- **Desktop (≥ 900 px):** a lista vira **tabela** (Descrição, Categoria, Cliente/Fornecedor, Forma, Situação, Valor) com cabeçalho e faixas por dia, e o resumo vira uma **faixa de 4 cartões**. O celular continua com cartões compactos (não é mais o celular esticado).
+- **Resumo que diz exatamente o que soma**, conforme o filtro: *Resultado do período* (Entradas − Saídas) · *Saldo em aberto* (A receber − A pagar) · *Saldo realizado* (Recebido − Pago); com busca: *Total filtrado*; com Entregas: *Total de entregas*. Cada cartão mostra a fórmula e a quantidade de lançamentos (venda com vários produtos conta 1).
+- **Cartão Entregas no período:** quantidade e **valor acumulado das taxas de entrega** no período em exibição (não muda com o filtro), para confrontar com o gasto de abastecimento.
+- Testes: `tests/frontend/resumo-lancamentos.test.js` (REG-026) e `tests/static/desktop-lancamentos.test.js` (REG-027).
+- Só o app (PWA) muda; `minServidor` segue 1.12.0.
+
 ## [1.13.0] - 2026-12-01
 
 ### Novo — layout compacto no celular (Opção 2) e período em todas as telas

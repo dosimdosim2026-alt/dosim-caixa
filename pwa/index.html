@@ -247,6 +247,36 @@ svg.chart text.v{font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--
 .pbar .ib{width:36px;height:36px;background:var(--surface);border:1px solid var(--border)}
 .head2+.seg{margin-bottom:10px}
 @media(min-width:900px){.sbox{display:flex;flex:0 1 340px;order:0}.lupa{display:none}.head2{flex-wrap:nowrap}.saldo-card{max-width:520px}.hs{margin:0 0 10px;padding:0;flex-wrap:wrap;overflow:visible}}
+/*desktop-lancamentos*/
+.resumo{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}.resumo .saldo-card{margin:0}
+.resumo .k{display:none}
+.resumo .k-ent .dk{display:none}.resumo .k-ent{display:flex;align-items:center;flex-wrap:nowrap;white-space:nowrap;gap:2px 8px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:12px;font-size:13px}
+.resumo .k-ent small{display:flex;align-items:center;gap:6px;color:var(--muted)}.resumo .k-ent svg{width:15px;height:15px}.resumo .k-ent b{font-size:14px}.resumo .k-ent i{font-style:normal;color:var(--muted);margin-left:auto}
+.saldo-card .formula{color:rgba(255,255,255,.8)}
+.cells{display:contents}.cell{display:none}.thead{display:none}
+@media(min-width:900px){
+  .resumo{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+  .resumo .saldo-card{max-width:none;min-height:0;padding:14px 18px}.saldo-card .sub2{display:none}
+  .resumo .k-ent .dk{display:inline}
+  .resumo .k,.resumo .k-ent{display:flex;flex-direction:column;white-space:normal;align-items:flex-start;gap:4px;padding:14px 18px;background:var(--surface);border:1px solid var(--border);border-radius:14px;font-size:inherit}
+  .resumo .k small,.resumo .k-ent small{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}.resumo .k small.pos{color:var(--muted)}.resumo .k small.neg{color:var(--muted)}
+  .resumo .k small svg{width:15px;height:15px}.resumo .k small.pos svg{color:var(--pos)}.resumo .k small.neg svg{color:var(--neg)}
+  .resumo .k b,.resumo .k-ent b{font-size:22px;font-weight:800;letter-spacing:-.03em}.resumo .k i,.resumo .k-ent i{font-style:normal;font-size:12.5px;color:var(--muted);margin:0}
+  .hs{margin-bottom:12px}
+  .thead,.list.lanc .item{display:grid;grid-template-columns:14px minmax(0,1fr) 130px 170px 70px 190px 120px;gap:12px;align-items:center}
+  .thead{padding:0 18px;height:38px;background:var(--surface-2);border:1px solid var(--border);border-bottom:0;border-radius:14px 14px 0 0;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .thead .r{text-align:right}
+  .list.lanc{gap:0;background:var(--surface);border:1px solid var(--border);border-radius:0 0 14px 14px;overflow:hidden}
+  .list.lanc .item{border:0;border-top:1px solid var(--border);border-radius:0;box-shadow:none;padding:0 18px;min-height:46px;text-align:left}
+  .list.lanc .item:first-child{border-top:0}
+  .list.lanc .dot{width:9px;height:9px;border-radius:50%;background:var(--c)}.list.lanc .dot svg{display:none}
+  .list.lanc .item .grow small:not(.entrega){display:none}.list.lanc .item.pedido .grow>small{display:none}
+  .list.lanc .item.pedido{align-items:center;padding-top:6px;padding-bottom:6px}
+  .list.lanc .cell{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .list.lanc .cell.sit{display:flex;align-items:center;gap:8px}
+  .list.lanc .item>b:last-child{text-align:right;font-weight:800}
+  .list.lanc .dia{padding:0 18px;height:30px;display:flex;align-items:center;background:var(--surface-2);border-top:1px solid var(--border);margin:0}.list.lanc .dia:first-child{border-top:0}
+}
 @media(max-width:899px){/*layout-celular*/
   html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:pan-x pan-y}
   body{padding-top:0}
@@ -384,6 +414,7 @@ const ICONS = {
   users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
   search:'<circle cx="11" cy="11" r="7.5"/><line x1="21" y1="21" x2="16.2" y2="16.2"/>',
+  truck:'<rect x="1" y="6" width="14" height="10" rx="1"/><path d="M15 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
   chev:'<polyline points="6 9 12 15 18 9"/>'
 };
 const ico = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
@@ -665,7 +696,7 @@ const App = {
 <script>
 /** Versão desta TELA. Igual à do servidor (Version.gs) e à do package.json: um teste confere.
  *  minServidor = menor versão do servidor com a qual esta tela funciona (aumente quando a tela passar a exigir algo novo). */
-const APP_INFO = { versao: '1.13.0', data: '2026-12-01', minServidor: '1.12.0', desenvolvedor: 'DevDias Tech Solutions' };
+const APP_INFO = { versao: '1.13.1', data: '2026-12-02', minServidor: '1.12.0', desenvolvedor: 'DevDias Tech Solutions' };
 
 /** Compara versões "a.b.c": -1, 0 ou 1. Vazio/indefinido é mais antigo que qualquer versão. */
 function cmpVersao(a, b) {
@@ -991,6 +1022,22 @@ function lancTotais(rows) {
   let e = 0, s = 0;
   rows.forEach(r => { const c = Math.round((Number(r.valor) + Number(r.taxa || 0)) * 100); if (r.tipo === 'entrada') e += c; else s += c; });
   return { entradas: e / 100, saidas: s / 100, saldo: (e - s) / 100, n: rows.length };
+}
+/** Resumo do topo: cada número diz exatamente o que soma (muda de nome conforme o filtro de situação). */
+function lancResumo(rows, c) {
+  const t = lancTotais(rows), sit = c.situacao === 'pendente' ? 'aberto' : c.situacao === 'pago' ? 'pago' : 'todos';
+  const rot = { aberto: ['A receber', 'A pagar', 'Saldo em aberto', 'A receber − A pagar'], pago: ['Recebido', 'Pago', 'Saldo realizado', 'Recebido − Pago'], todos: ['Entradas', 'Saídas', 'Resultado do período', 'Entradas − Saídas'] }[sit];
+  const vendas = tipo => new Set(rows.filter(r => r.tipo === tipo).map(r => r.pedido_id || r.id)).size;
+  let titulo = rot[2], formula = rot[3], valor = t.saldo;
+  if (c.tipo === 'entrada') { valor = t.entradas; formula = rot[0]; } else if (c.tipo === 'saida') { valor = t.saidas; formula = rot[1]; }
+  if (c.soEntregas) titulo = 'Total de entregas'; else if (c.busca) titulo = 'Total filtrado';
+  return { titulo, formula, valor, n: vendas('entrada') + vendas('saida'), e: { rotulo: rot[0], valor: t.entradas, n: vendas('entrada') }, s: { rotulo: rot[1], valor: t.saidas, n: vendas('saida') } };
+}
+/** Entregas do período: quantas e quanto foi cobrado de taxa (para confrontar com o gasto de abastecimento). */
+function lancEntregas(rows) {
+  let n = 0, c = 0;
+  rows.forEach(r => { const x = Math.round(Number(r.taxa || 0) * 100); if (x > 0) { n++; c += x; } });
+  return { n, valor: c / 100 };
 }
 /** Filtro Entregas: mostra só o que foi cobrado de entrega (a venda vira a linha da taxa). Não altera as linhas originais. */
 function lancSoEntregas(rows) {
@@ -1414,7 +1461,7 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
     const soPend = Lanc.situacao === 'pendente';
     v.append(topo({ titulo: 'Lançamentos', busca: Lanc.busca, idBusca: 'l-busca', placeholder: 'Buscar cliente ou item', periodo: soPend ? '' : periodoCurto() }));
     $('[data-per]', v) && ($('[data-per]', v).onclick = () => Periodo.abrir(() => App.refresh()));
-    const saldoBox = h('<div class="saldo-card"></div>');
+    const saldoBox = h('<div class="resumo"></div>');
     v.append(saldoBox);
     // Contagens dos chips: Todas/Realizadas = mês; Pendentes = todas as contas em aberto (é o que a lista mostra)
     const [doMes, abertas] = await Promise.all([API.call('lancamentos.list', Object.assign({ tipo: Lanc.tipo, por: 'venda' }, Store.faixa ? { de: Store.faixa.de, ate: Store.faixa.ate } : { mes: Store.mes })), API.call('lancamentos.list', { tipo: Lanc.tipo, status: 'pendente', por: 'venda' })]);
@@ -1428,7 +1475,8 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
     bindSeg(v, Lanc, () => App.refresh());
     let rows = lancFiltra(base, Lanc.busca, Lanc.soEntregas);
     const hoje = today();
-    const list = h('<div class="list"></div>');
+    const list = h('<div class="list lanc"></div>');
+    const sitHtml = l => l.status === 'pendente' ? `<i class="chip warn">${rotSituacao(l.tipo).aberto}</i> <small class="muted">${(() => { const i = vencInfo(l.vencimento || l.data, hoje); return i.texto; })()}</small>` : `<i class="chip ok">${rotSituacao(l.tipo).pago}</i> <small class="muted">${fmtDate(l.data_pagamento || l.vencimento || l.data)}</small>`;
     const itemHtml = l => {
       const c = catOf(l.categoria_id), e = l.tipo === 'entrada', dt = l.vencimento || l.data;
       const quando = l.status === 'pendente' ? (() => { const i = vencInfo(dt, hoje); return `<span class="due ${i.cls}">${i.texto}</span>`; })() : (e ? 'Recebido ' : 'Pago ') + fmtDate(l.data_pagamento || dt);
@@ -1439,27 +1487,30 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
         <span class="grow"><b>${esc(l.contato_nome || 'Venda')} <i class="chip">Venda #${esc(String(l.pedido_num || ''))}</i></b>
           <small>${l.itens.length} produto${l.itens.length > 1 ? 's' : ''} · ${quando}${l.forma ? ' · ' + formaCurta(l.forma) : ''}${l.status === 'pendente' ? ` <i class="chip warn">${rotSituacao(l.tipo).aberto}</i>` : ''}</small>
           <span class="sub">${l.itens.map(i => `<span class="l"><span>${esc(qtdFmt(i.quantidade))}× ${esc(i.descricao)}</span><span>${brl(i.valor)}</span></span>`).join('')}${taxa ? `<span class="l entrega"><span>Taxa de entrega</span><span>${brl(l.taxa)}</span></span>` : ''}</span></span>
+        <span class="cells"><span class="cell cat">${esc(c.nome)}</span><span class="cell cli">${esc(l.contato_nome || '—')}</span><span class="cell forma">${l.forma ? formaCurta(l.forma) : '—'}</span><span class="cell sit">${sitHtml(l)}</span></span>
         <b class="pos">+${brl(total)}</b></button>`;
       const vendaChip = l.pedido_id ? ` <i class="chip">Venda #${esc(String(l.pedido_num || ''))}</i>` : '', qtd = l.pedido_id && l.quantidade ? esc(qtdFmt(l.quantidade)) + '× ' : '';
       return `
       <button class="item" data-id="${l.id}"><span class="dot" style="--c:${esc(c.cor)}">${ico(e ? 'up' : 'down')}</span>
         <span class="grow"><b>${qtd}${esc(l.descricao || c.nome)}${l.parcelas ? ` <i class="chip">${l.parcela}/${l.parcelas}</i>` : ''}</b><small>${partes}${l.status === 'pendente' ? ` <i class="chip warn">${rotSituacao(l.tipo).aberto}</i>` : ''}${vendaChip}</small>${taxa ? `<small class="entrega">inclui entrega ${brl(l.taxa)}</small>` : l._soEntrega ? '<small class="entrega">Taxa de entrega</small>' : ''}</span>
+        <span class="cells"><span class="cell cat">${esc(c.nome)}</span><span class="cell cli">${esc(l.contato_nome || '—')}</span><span class="cell forma">${l.forma ? formaCurta(l.forma) : '—'}</span><span class="cell sit">${sitHtml(l)}</span></span>
         <b class="${e ? 'pos' : 'neg'}">${e ? '+' : '−'}${brl(total)}</b></button>`; };
     const sinal = n => (n > 0 ? '+' : n < 0 ? '−' : '') + brl(Math.abs(n));
     const pinta = () => {
       const vis = Lanc.soEntregas ? lancSoEntregas(rows) : rows, t = lancTotais(vis), so = Lanc.tipo, agrupa = !Lanc.busca && !Lanc.soEntregas;
       const un = Lanc.busca ? vis.reduce((n, r) => n + (r.tipo === 'entrada' && !r.venda_id && r.pedido_id ? Number(r.quantidade) || 0 : 0), 0) : 0;
-      const grande = so === 'entrada' ? t.entradas : so === 'saida' ? t.saidas : t.saldo;
-      const rotulo = Lanc.soEntregas ? 'Total de entregas' : Lanc.busca ? 'Total filtrado' : soPend ? 'Em aberto' : so === 'entrada' ? 'Entradas do período' : so === 'saida' ? 'Saídas do período' : 'Saldo do período';
-      saldoBox.innerHTML = `<small>${rotulo} · ${t.n} lançamento${t.n === 1 ? '' : 's'}${un ? ` · ${qtdFmt(Math.round(un * 1000) / 1000)} un.` : ''}</small><b class="big">${so === '' ? sinal(grande) : brl(grande)}</b>
-        <span class="sub2">${so !== 'saida' ? `<span>${ico('up')} Entradas <b>${brl(t.entradas)}</b></span>` : ''}${so !== 'entrada' ? `<span>${ico('down')} Saídas <b>${brl(t.saidas)}</b></span>` : ''}</span>`;
+      const R = lancResumo(vis, Lanc), ent = lancEntregas(doMes), pl = n => `${n} lançamento${n === 1 ? '' : 's'}`;
+      saldoBox.innerHTML = `<div class="saldo-card"><small>${esc(R.titulo)}</small><b class="big">${so === '' ? sinal(R.valor) : brl(R.valor)}</b><small class="formula">${esc(R.formula)} · ${pl(R.n)}${un ? ` · ${qtdFmt(Math.round(un * 1000) / 1000)} un.` : ''}</small>
+        <span class="sub2">${so !== 'saida' ? `<span>${ico('up')} ${esc(R.e.rotulo)} <b>${brl(R.e.valor)}</b></span>` : ''}${so !== 'entrada' ? `<span>${ico('down')} ${esc(R.s.rotulo)} <b>${brl(R.s.valor)}</b></span>` : ''}</span></div>
+        ${so !== 'saida' ? `<div class="k k-e"><small class="pos">${ico('up')} ${esc(R.e.rotulo)}</small><b>${brl(R.e.valor)}</b><i>${pl(R.e.n)}</i></div>` : ''}${so !== 'entrada' ? `<div class="k k-s"><small class="neg">${ico('down')} ${esc(R.s.rotulo)}</small><b>${brl(R.s.valor)}</b><i>${pl(R.s.n)}</i></div>` : ''}
+        <div class="k k-ent"><small>${ico('truck')} Entregas no período</small><b>${brl(ent.valor)}</b><i>${ent.n} entrega${ent.n === 1 ? '' : 's'}<span class="dk"> · taxas cobradas</span></i></div>`;
       list.innerHTML = vis.length ? lancGrupos(vis).map(g => `<div class="dia"><span>${diaCurto(g.data)}</span><b class="${g.totais.saldo < 0 ? 'neg' : 'pos'}">${so === 'entrada' ? brl(g.totais.entradas) : so === 'saida' ? brl(g.totais.saidas) : sinal(g.totais.saldo)}</b></div>` + (agrupa ? lancPedidos(g.itens) : g.itens).map(itemHtml).join('')).join('')
       : `<div class="empty">${Lanc.busca || Lanc.soEntregas ? 'Nada encontrado com esse filtro.' : soPend ? 'Nenhuma conta em aberto.' : 'Nenhum lançamento neste período.<br>Toque em + para registrar o primeiro.'}</div>`; };
     pinta();
     $('#l-busca', v).oninput = ev => { Lanc.busca = ev.target.value; rows = lancFiltra(base, Lanc.busca, Lanc.soEntregas); pinta(); };
     $('[data-entregas]', v).onclick = () => { Lanc.soEntregas = !Lanc.soEntregas; App.refresh(); };
     list.onclick = ev => { const b = ev.target.closest('.item'); if (b) Lanc.abrir(rows.find(r => r.id === b.dataset.id), base); };
-    v.append(list);
+    v.append(h('<div class="thead"><span></span><span>Descrição</span><span>Categoria</span><span>Cliente / Fornecedor</span><span>Forma</span><span>Situação</span><span class="r">Valor</span></div>'), list);
   }
 });
 </script>
