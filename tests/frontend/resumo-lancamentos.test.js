@@ -43,3 +43,16 @@ describe('REG-026 — resumo de Lançamentos: cada cartão diz exatamente o que 
     assert.deepEqual(J('lancEntregas([])'), { n: 0, valor: 0 });
   });
 });
+
+describe('REG-029 — Entregas × Abastecimento no período', () => {
+  const cats = [{ id: 'c1', nome: 'Abastecimento', tipo: 'saida' }, { id: 'c2', nome: 'Insumos', tipo: 'saida' }];
+  const linhas = [
+    { id: '1', tipo: 'saida', valor: 200, categoria_id: 'c1' }, { id: '2', tipo: 'saida', valor: 50.5, categoria_id: 'c1', status: 'pendente' },
+    { id: '3', tipo: 'saida', valor: 99, categoria_id: 'c2' }, { id: '4', tipo: 'entrada', valor: 10, categoria_id: 'c1' }
+  ];
+  test('soma as saídas da categoria "Abastecimento" (qualquer situação), ignorando acento e maiúsculas', () => {
+    assert.deepEqual(J(`lancAbastecimento(${JSON.stringify(linhas)}, ${JSON.stringify(cats)})`), { existe: true, valor: 250.5 });
+    assert.deepEqual(J(`lancAbastecimento(${JSON.stringify(linhas)}, ${JSON.stringify([{ id: 'c1', nome: 'ABASTECIMENTO', tipo: 'saida' }])})`), { existe: true, valor: 250.5 });
+  });
+  test('sem a categoria, não mostra a comparação', () => assert.deepEqual(J(`lancAbastecimento(${JSON.stringify(linhas)}, ${JSON.stringify([{ id: 'c2', nome: 'Insumos' }])})`), { existe: false, valor: 0 }));
+});

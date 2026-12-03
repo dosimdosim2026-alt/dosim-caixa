@@ -42,7 +42,7 @@ App.register({ id: 'catalogo', group: 'cadastros', label: 'Catálogo', icon: 'bo
   async render(v) {
     v.append(topo({ titulo: 'Catálogo', busca: Catalogo.q, idBusca: 'k-busca', placeholder: 'Buscar no catálogo', acao: `<button class="btn primary" data-add>${ico('plus')} Novo item</button>` }));
     v.append(h(`<div class="seg" data-f="filtro"><button data-v="entrada">Produtos e serviços</button><button data-v="saida">Despesas</button></div>`));
-    const list = h('<div class="list"></div>'); v.append(list);
+    const list = h('<div class="list cols"></div>'); v.append(list);
     await Catalogo.reload();
     const paint = () => {
       const rows = Store.catalogo.filter(i => i.tipo === Catalogo.filtro && norm(i.nome).includes(norm(Catalogo.q)));

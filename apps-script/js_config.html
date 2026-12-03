@@ -11,7 +11,7 @@ App.register({ id: 'config', label: 'Ajustes', icon: 'settings', order: 90, refr
         <div class="row head-actions"><button class="btn primary" data-save>Salvar</button>
           <div class="menu-wrap"><button class="ib" data-menu aria-label="Mais opções" aria-haspopup="true" aria-expanded="false">${ico('dots')}</button>
             <div class="menu" hidden><button data-reset>Restaurar padrão</button></div></div></div></div>
-      <div class="grid2" style="grid-template-columns:1fr">
+      <div class="grid2 cfg">
       <div class="card"><h3>Identidade</h3>
         <label>Nome da empresa<input id="s-emp" maxlength="40"></label>
         <label>Slogan (aparece na tela de abertura)<input id="s-slg" maxlength="60" placeholder="Ex.: Seu negócio doce, organizado"></label>
@@ -30,6 +30,7 @@ App.register({ id: 'config', label: 'Ajustes', icon: 'settings', order: 90, refr
         <small>Cliente (nas entradas) e fornecedor (nas saídas) é obrigatório:</small>
         <div class="seg compact" data-f="contato_regra" style="margin-top:8px"><button data-v="opcional">Nunca</button><button data-v="pendente">Se pendente</button><button data-v="sempre">Sempre</button></div>
         <small>“Se pendente” exige identificar quem deve ou a quem você deve pagar. Vale também ao editar lançamentos antigos.</small></div>
+      <div class="card" id="bk"><h3>Backup</h3><div id="bk-corpo"><small class="muted">Carregando…</small></div></div>
       <div class="card"><h3>Sobre</h3>
         <button class="btn" data-info style="width:100%;justify-content:space-between">${ico('info')}<span>Sobre o aplicativo</span><small>v${esc(APP_INFO.versao)}</small></button></div>
       </div>`;
@@ -75,6 +76,47 @@ App.register({ id: 'config', label: 'Ajustes', icon: 'settings', order: 90, refr
         });
       }
     });
+
+
+    // ---- Backup (ações imediatas: não passam pelo "Salvar" dos ajustes) ----
+    const bk = { st: null };
+    const bkQuando = x => x ? fmtDate(x.slice(0, 10)) + ' às ' + x.slice(11) : '';
+    const bkPinta = () => {
+      const corpo = $('#bk-corpo', v), st = bk.st; if (!corpo) return;
+      if (!st) { corpo.innerHTML = '<small class="muted">Não foi possível consultar o backup agora. Confira se o servidor está atualizado.</small>'; return; }
+      const u = st.ultimo, tipoRot = t => t === 'auto' ? 'automático' : 'manual';
+      corpo.innerHTML = `
+        <p class="bk-ult">${u ? (u.ok ? `<b>Último backup:</b> ${esc(bkQuando(u.quando))} · ${tipoRot(u.tipo)}` : `<i class="chip warn">Falhou</i> ${esc(bkQuando(u.quando))} · ${esc(u.erro)}`) : '<b>Ainda não há backup.</b> Faça o primeiro agora.'}</p>
+        <div class="bk-lin"><span>Backup automático diário (madrugada)</span><div class="seg compact" data-bk-auto><button data-v="1" class="${st.auto ? 'on' : ''}">Ligado</button><button data-v="0" class="${st.auto ? '' : 'on'}">Desligado</button></div></div>
+        <label>Guardar os últimos<select data-bk-dias>${[7, 14, 30, 60, 90].map(n => `<option value="${n}" ${st.dias === n ? 'selected' : ''}>${n} dias</option>`).join('')}</select></label>
+        <small>Além disso, fica guardado o último backup de cada mês por 12 meses.</small>
+        <div class="bk-btns"><button class="btn primary" data-bk-agora>${ico('plus')} Fazer backup agora</button><button class="btn" data-bk-baixar>Baixar planilha (.xlsx)</button></div>
+        ${st.lista.length ? `<div class="bk-lista">${st.lista.slice(0, 5).map(b => `<a href="${esc(b.url)}" target="_blank" rel="noopener"><span>${esc(fmtDate(b.data))} às ${esc(b.hora)} · ${tipoRot(b.tipo)}</span><small>Abrir</small></a>`).join('')}</div>${st.pastaUrl ? `<a class="bk-pasta" href="${esc(st.pastaUrl)}" target="_blank" rel="noopener">Abrir a pasta de backups no Drive</a>` : ''}` : ''}
+        <details class="bk-rest"><summary>Como restaurar</summary><ol>
+          <li>Abra o backup desejado (botão <b>Abrir</b> acima) e confira se os dados estão como você espera.</li>
+          <li>Na planilha principal, em cada aba do backup use <b>botão direito → Copiar para → Planilha existente</b> e escolha a principal; apague a aba antiga e tire o “Cópia de” do nome.</li>
+          <li>Recarregue o app. Se preferir, peça ajuda: dá para apontar o app direto para a cópia.</li></ol></details>`;
+    };
+    const bkCarrega = async () => { try { bk.st = await API.call('backup.status'); } catch (e) { bk.st = null; } bkPinta(); };
+    v.addEventListener('click', e => {
+      const agora = e.target.closest('[data-bk-agora]'), baixar = e.target.closest('[data-bk-baixar]'), au = e.target.closest('[data-bk-auto] button');
+      if (agora) UI.busy(agora, async () => { const r = await API.call('backup.agora'); UI.toast('Backup feito: ' + bkQuando(r.quando)); await bkCarrega(); }, 'Copiando…').catch(() => {});
+      if (baixar) UI.busy(baixar, async () => {
+        const r = await API.call('backup.baixar'), bin = atob(r.base64), bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = r.nome; document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000); UI.toast('Planilha baixada');
+      }, 'Preparando…').catch(() => {});
+      if (au && bk.st) {
+        const ativo = au.dataset.v === '1';
+        UI.busy(au, async () => { bk.st = await API.call('backup.auto', { ativo, dias: bk.st.dias }); UI.toast(ativo ? 'Backup automático ligado' : 'Backup automático desligado'); bkPinta(); }).catch(() => bkCarrega());
+      }
+    });
+    v.addEventListener('change', async e => {
+      const sel = e.target.closest('[data-bk-dias]'); if (!sel || !bk.st) return;
+      try { bk.st = await API.call('backup.auto', { ativo: bk.st.auto, dias: Number(sel.value) }); UI.toast('Guardando os últimos ' + bk.st.dias + ' dias'); } catch (er) { await bkCarrega(); }
+    });
+    bkCarrega();
 
     $('#s-file', v).onchange = ev => {
       const file = ev.target.files[0]; if (!file) return;

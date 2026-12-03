@@ -118,6 +118,7 @@ const ICONS = {
   x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
   search:'<circle cx="11" cy="11" r="7.5"/><line x1="21" y1="21" x2="16.2" y2="16.2"/>',
   truck:'<rect x="1" y="6" width="14" height="10" rx="1"/><path d="M15 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
+  drop:'<path d="M12 2.7 5.6 9.1a9 9 0 1 0 12.8 0z"/>',
   chev:'<polyline points="6 9 12 15 18 9"/>'
 };
 const ico = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
@@ -247,6 +248,17 @@ const UI = {
   }
 };
 
+/** Número que "conta" até o valor ao abrir a tela. Termina sempre no valor exato; sem animação se o aparelho pede menos movimento. */
+UI.countUp = function (el, valor, fmt) {
+  fmt = fmt || brl;
+  const reduz = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!el || reduz || typeof requestAnimationFrame !== 'function' || !isFinite(valor) || valor === 0) { if (el) el.textContent = fmt(valor); return; }
+  const t0 = performance.now(), dur = 800;
+  const passo = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    if (!el.isConnected) return; el.textContent = k < 1 ? fmt(Math.round(valor * e * 100) / 100) : fmt(valor); if (k < 1) requestAnimationFrame(passo); };
+  requestAnimationFrame(passo);
+};
+
 /** Botões segmentados: <div class="seg" data-f="campo"><button data-v="valor">…</button></div> */
 function bindSeg(root, s, cb) {
   const paint = () => $$('.seg[data-f], .tabs[data-f], .chips[data-f]', root).forEach(g => $$('button', g).forEach(b => b.classList.toggle('on', String(s[g.dataset.f]) === b.dataset.v)));
@@ -284,11 +296,12 @@ function periodoCurto(ref) {
   const nm = MESES[+mm.slice(5, 7) - 1]; return nm[0].toUpperCase() + nm.slice(1) + ' ' + mm.slice(0, 4);
 }
 /** Cabeçalho compacto (uma linha): título + lupa (busca sempre à mão) + período. No desktop o campo de busca fica sempre aberto. */
-function topo({ titulo, busca, idBusca, placeholder, periodo, acao }) {
+function topo({ titulo, busca, idBusca, placeholder, periodo, acao, nav }) {
   const tem = typeof busca === 'string';
   const el = h(`<div class="head2"><h1>${esc(titulo)}</h1><div class="h2-act">
     ${tem ? `<button class="ib lupa" aria-label="Buscar" aria-expanded="${busca ? 'true' : 'false'}">${ico('search')}</button>` : ''}
-    ${periodo ? `<button class="pill" data-per aria-label="Escolher período">${esc(periodo)}${ico('chev')}</button>` : ''}${acao || ''}</div>
+    ${periodo ? (nav ? `<span class="pill navp"><button data-shift="-1" aria-label="Período anterior">‹</button><button class="mid" data-per aria-label="Escolher período">${esc(periodo)}${ico('chev')}</button><button data-shift="1" aria-label="Próximo período">›</button></span>`
+      : `<button class="pill" data-per aria-label="Escolher período">${esc(periodo)}${ico('chev')}</button>`) : ''}${acao || ''}</div>
     ${tem ? `<div class="sbox${busca ? ' open' : ''}">${ico('search')}<input id="${idBusca}" type="search" placeholder="${esc(placeholder || 'Buscar')}" value="${esc(busca)}" autocomplete="off" aria-label="${esc(placeholder || 'Buscar')}"></div>` : ''}</div>`);
   const lupa = $('.lupa', el);
   if (lupa) lupa.onclick = () => {
@@ -382,11 +395,14 @@ const App = {
     $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.id === id || (!!n.dataset.group && n.dataset.group === this.cur.group)));
     const old = $('#view'), v = old.cloneNode(false); old.replaceWith(v); // elemento novo = sem listeners antigos
     v.classList.add('busy'); scrollTo(0, 0); v.scrollTop = 0;
+    const sk = h('<div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>'), nativo = Element.prototype.append;
+    v.append = (...ns) => { if (sk.parentNode === v) ns.forEach(n => v.insertBefore(typeof n === 'string' ? document.createTextNode(n) : n, sk)); else nativo.apply(v, ns); };   // o que chega entra antes do esqueleto
+    nativo.call(v, sk);
     if (this.cur.group) v.append(h(`<div class="seg subnav">${this.mods.filter(m => m.group === this.cur.group).map(m =>
       `<button data-go="${m.id}" class="${m.id === id ? 'on' : ''}">${esc(m.label)}</button>`).join('')}</div>`));
     try { await this.cur.render(v); }
     catch (e) { v.append(h(`<div class="empty">Não foi possível carregar. ${esc(e.message)}<br><small>Se o erro persistir, abra Ajustes › Sobre o aplicativo e confira as versões.</small></div>`)); }
-    v.classList.remove('busy');
+    sk.remove(); delete v.append; v.classList.remove('busy');
   },
   refresh() { return this.cur && this.cur.refreshable === false ? Promise.resolve() : this.go(this.cur.id); }, // refreshable:false = não recarrega (evita perder edições)
   async start() {

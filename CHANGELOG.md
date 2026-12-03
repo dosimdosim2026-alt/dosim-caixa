@@ -3,6 +3,45 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.16.0] - 2026-12-03
+
+### Refinamento visual dos cards
+- **Etiqueta dobrada na borda superior (celular):** a situação de cada lançamento ("A pagar", "A receber", "Recebido") agora é uma aba que passa por cima da borda superior do cartão, com a dobra escura na ponta esquerda e sombra na direita. Acaba o corte da pílula na linha; o nome ganha toda a largura. No desktop a tabela segue com a coluna Situação.
+- **Painel — navegador único (opção A):** o cabeçalho traz "‹ Nov 2026 ▾ ›" (setas navegam; o meio abre atalhos e intervalo) e abaixo **Dia | Mês | Ano** em segmento de largura total. Saíram a linha repetida "Novembro de 2026" e as setas soltas que embolavam o conteúdo.
+- Testes: `tests/static/tag-dobrada-painel-nav.test.js` (REG-032). Só o app (PWA) muda; servidor igual (`minServidor` 1.14.0).
+
+## [1.15.0] - 2026-12-03
+
+### Novo
+- **Esqueleto de carregamento:** ao abrir/atualizar uma tela, no lugar de "Carregando…" aparecem blocos com o formato final (shimmer suave). O conteúdo entra antes do esqueleto e ele some ao terminar (ou ao falhar). Respeita "reduzir movimento" do aparelho.
+- **Saldo do mês “conta”:** só o número do cartão *Saldo do mês* (Painel) anima de zero até o valor (0,8 s); termina sempre no valor exato.
+- Testes: `tests/static/skeleton-contagem.test.js` (REG-031). Só o app (PWA) muda; servidor igual (`minServidor` 1.14.0).
+
+## [1.14.1] - 2026-12-02
+
+### Corrigido — resumo de Lançamentos (acabamento Premium)
+- **Abastecimento agora é um cartão próprio**, do mesmo tamanho dos demais (antes ficava dentro do cartão de entregas e o deixava mais alto). Desktop: faixa de 5 cartões alinhados; celular: dois cartões lado a lado (Taxas de entrega | Abastecimento).
+- Textos mais curtos (“Taxas de entrega · 3 entregas”, “Abastecimento · taxas cobrem 30%”) para nunca estourar o cartão; cores de positivo/negativo corrigidas (variáveis do tema).
+- Só o app (PWA) muda; servidor igual ao 1.14.0.
+
+## [1.14.0] - 2026-12-02
+
+### Novo — Backup (manual e automático) em Ajustes
+- **Fazer backup agora:** copia a planilha (o banco de dados) para a pasta **"DoSim Backups"** no seu Drive, com data, hora e tipo no nome.
+- **Backup automático diário** (madrugada, ~3h), ligado/desligado em Ajustes. Escolha quantos dias guardar: 7, 14, **30 (padrão)**, 60 ou 90. Além disso fica o **último backup de cada mês por 12 meses**; manuais: os 10 mais recentes. O excedente vai para a lixeira do Drive.
+- **Baixar planilha (.xlsx)** para guardar fora do Google.
+- O cartão mostra o último backup (ou a falha, com o motivo), a lista dos mais recentes com link para abrir, a pasta no Drive e **"Como restaurar"**.
+- Servidor: `Backup.gs` (rotas `backup.status`, `backup.agora`, `backup.auto`, `backup.baixar`; funções `backupDiario` e `backupAutorizar`). **Servidor e app andam juntos: `minServidor` 1.14.0.**
+- **Autorização (uma vez):** depois de publicar, abra o editor do Apps Script, escolha a função `backupAutorizar` e clique em Executar para autorizar o acesso ao Drive.
+- Testes: `tests/backend/backup.test.js`, `tests/static/backup-front.test.js` (REG-030).
+
+### Novo — Entregas × Abastecimento
+- O cartão **Entregas no período** passa a mostrar, quando existe a categoria **"Abastecimento"**, o gasto com ela no período e a diferença *taxas − abastecimento*. Vale para o período inteiro, mesmo com filtro de Entradas/Saídas (REG-029).
+
+### Desktop — demais abas (REG-028)
+- As abas "Catálogo/Contatos/Categorias" do celular não aparecem mais no desktop (a barra lateral já tem).
+- Catálogo, Contatos e Categorias listam em **2 colunas**; **Ajustes** em 2 colunas, com campos de cor sem esticar. Categorias usa o cabeçalho compacto.
+
 ## [1.13.1] - 2026-12-02
 
 ### Novo — Lançamentos com visual próprio para desktop e resumo sem ambiguidade

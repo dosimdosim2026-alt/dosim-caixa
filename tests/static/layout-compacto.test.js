@@ -37,7 +37,7 @@ describe('REG-024 — layout compacto: cabeçalho com lupa (ícone SVG) + perío
     assert.match(lanc, /Lanc\.situacao\s*=\s*''/);
   });
   test('Painel: título + período no cabeçalho; sem subtítulo longo; Dia/Mês/Ano e ‹ › numa linha só', () => {
-    assert.match(dash, /data-periodo/); assert.match(dash, /data-shift/); assert.match(dash, /class="pbar"/);
+    assert.match(dash, /data-periodo/); assert.match(dash, /data-shift/); assert.match(dash, /class="seg pseg"/);
     assert.ok(!/Fechamento do caixa: o que foi pago/.test(dash), 'subtítulo ocupava uma linha inteira');
   });
   test('Lançamentos já não repete o título e o mês em duas linhas (monthBar fora da tela)', () => assert.ok(!/monthBar\(/.test(lanc)));

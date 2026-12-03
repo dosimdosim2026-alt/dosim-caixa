@@ -14,7 +14,7 @@ describe('REG-027 — Lançamentos no desktop é tabela (não o celular esticado
   });
   test('no celular as colunas extras ficam escondidas', () => assert.match(css, /\.cell\{display:none\}/));
   test('faixa de 4 cartões de resumo no desktop, com Entregas (qtd e R$)', () => {
-    assert.match(lanc, /class="resumo"/); assert.match(lanc, /Entregas no período/); assert.match(desk, /\.resumo\{display:grid;grid-template-columns/);
+    assert.match(lanc, /class="resumo"/); assert.match(lanc, /Taxas de entrega/); assert.match(desk, /\.resumo\{display:grid;grid-template-columns/);
   });
-  test('cartão de entregas usa lancEntregas sobre o período inteiro', () => assert.match(lanc, /lancEntregas\(doMes\)/));
+  test('cartão de entregas usa lancEntregas sobre o período inteiro', () => assert.match(lanc, /lancEntregas\(todosMes \|\| doMes\)/));
 });

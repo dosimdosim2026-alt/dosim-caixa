@@ -36,7 +36,7 @@ App.register({ id: 'contatos', group: 'cadastros', label: 'Contatos', icon: 'use
   async render(v) {
     v.append(topo({ titulo: 'Contatos', busca: Contatos.q, idBusca: 't-busca', placeholder: 'Buscar contato', acao: `<button class="btn primary" data-add>${ico('plus')} Novo contato</button>` }));
     v.append(h(`<div class="seg" data-f="filtro"><button data-v="">Todos</button><button data-v="cliente">Clientes</button><button data-v="fornecedor">Fornecedores</button></div>`));
-    const list = h('<div class="list"></div>'); v.append(list);
+    const list = h('<div class="list cols"></div>'); v.append(list);
     await Contatos.reload();
     const paint = () => {
       const rows = Store.contatos.filter(c => (!Contatos.filtro || c[Contatos.filtro]) && norm(c.nome).includes(norm(Contatos.q)));

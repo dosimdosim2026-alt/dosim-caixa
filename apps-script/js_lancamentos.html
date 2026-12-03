@@ -29,6 +29,13 @@ function lancResumo(rows, c) {
   if (c.soEntregas) titulo = 'Total de entregas'; else if (c.busca) titulo = 'Total filtrado';
   return { titulo, formula, valor, n: vendas('entrada') + vendas('saida'), e: { rotulo: rot[0], valor: t.entradas, n: vendas('entrada') }, s: { rotulo: rot[1], valor: t.saidas, n: vendas('saida') } };
 }
+/** Gasto com a categoria "Abastecimento" (saídas, qualquer situação) para confrontar com as taxas de entrega. */
+function lancAbastecimento(rows, cats) {
+  const ids = new Set((cats || []).filter(c => norm(c.nome) === 'abastecimento').map(c => c.id));
+  if (!ids.size) return { existe: false, valor: 0 };
+  let c = 0; rows.forEach(r => { if (r.tipo === 'saida' && ids.has(r.categoria_id)) c += Math.round(Number(r.valor || 0) * 100); });
+  return { existe: true, valor: c / 100 };
+}
 /** Entregas do período: quantas e quanto foi cobrado de taxa (para confrontar com o gasto de abastecimento). */
 function lancEntregas(rows) {
   let n = 0, c = 0;
@@ -460,7 +467,9 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
     const saldoBox = h('<div class="resumo"></div>');
     v.append(saldoBox);
     // Contagens dos chips: Todas/Realizadas = mês; Pendentes = todas as contas em aberto (é o que a lista mostra)
-    const [doMes, abertas] = await Promise.all([API.call('lancamentos.list', Object.assign({ tipo: Lanc.tipo, por: 'venda' }, Store.faixa ? { de: Store.faixa.de, ate: Store.faixa.ate } : { mes: Store.mes })), API.call('lancamentos.list', { tipo: Lanc.tipo, status: 'pendente', por: 'venda' })]);
+    const faixaQ = Store.faixa ? { de: Store.faixa.de, ate: Store.faixa.ate } : { mes: Store.mes };
+    const [doMes, abertas, todosMes] = await Promise.all([API.call('lancamentos.list', Object.assign({ tipo: Lanc.tipo, por: 'venda' }, faixaQ)), API.call('lancamentos.list', { tipo: Lanc.tipo, status: 'pendente', por: 'venda' }),
+      Lanc.tipo ? API.call('lancamentos.list', Object.assign({ por: 'venda' }, faixaQ)) : null]);   // Entregas × Abastecimento valem para o período inteiro, não só o tipo filtrado
     const rs = rotSituacao(Lanc.tipo);
     const base = soPend ? abertas : Lanc.situacao === 'pago' ? doMes.filter(r => r.status === 'pago') : doMes;
     v.append(h(`<div class="hs"><div class="chips" data-f="tipo"><button data-v="">Tudo</button><button data-v="entrada">Entradas</button><button data-v="saida">Saídas</button></div><i class="sep"></i>
@@ -473,33 +482,37 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
     const hoje = today();
     const list = h('<div class="list lanc"></div>');
     const sitHtml = l => l.status === 'pendente' ? `<i class="chip warn">${rotSituacao(l.tipo).aberto}</i> <small class="muted">${(() => { const i = vencInfo(l.vencimento || l.data, hoje); return i.texto; })()}</small>` : `<i class="chip ok">${rotSituacao(l.tipo).pago}</i> <small class="muted">${fmtDate(l.data_pagamento || l.vencimento || l.data)}</small>`;
+    // Etiqueta dobrada na borda superior: situação do lançamento (no desktop a tabela tem a coluna Situação)
+    const tagSit = l => l.status === 'pendente' ? `<span class="tg warn">${esc(rotSituacao(l.tipo).aberto)}</span>` : `<span class="tg ok">${esc(rotSituacao(l.tipo).pago)}</span>`;
     const itemHtml = l => {
       const c = catOf(l.categoria_id), e = l.tipo === 'entrada', dt = l.vencimento || l.data;
       const quando = l.status === 'pendente' ? (() => { const i = vencInfo(dt, hoje); return `<span class="due ${i.cls}">${i.texto}</span>`; })() : (e ? 'Recebido ' : 'Pago ') + fmtDate(l.data_pagamento || dt);
       const partes = [esc(c.nome), quando, l.forma ? formaCurta(l.forma) : '', l.contato_nome ? esc(l.contato_nome) : ''].filter(Boolean).join(' · ');
       const taxa = Number(l.taxa) > 0, total = Number(l.valor) + Number(l.taxa || 0);
       if (l._pedido) return `
-      <button class="item pedido" data-id="${l.id}"><span class="dot" style="--c:${esc(c.cor)}">${ico('up')}</span>
+      <button class="item pedido" data-id="${l.id}">${tagSit(l)}<span class="dot" style="--c:${esc(c.cor)}">${ico('up')}</span>
         <span class="grow"><b>${esc(l.contato_nome || 'Venda')} <i class="chip">Venda #${esc(String(l.pedido_num || ''))}</i></b>
-          <small>${l.itens.length} produto${l.itens.length > 1 ? 's' : ''} · ${quando}${l.forma ? ' · ' + formaCurta(l.forma) : ''}${l.status === 'pendente' ? ` <i class="chip warn">${rotSituacao(l.tipo).aberto}</i>` : ''}</small>
+          <small>${l.itens.length} produto${l.itens.length > 1 ? 's' : ''} · ${quando}${l.forma ? ' · ' + formaCurta(l.forma) : ''}</small>
           <span class="sub">${l.itens.map(i => `<span class="l"><span>${esc(qtdFmt(i.quantidade))}× ${esc(i.descricao)}</span><span>${brl(i.valor)}</span></span>`).join('')}${taxa ? `<span class="l entrega"><span>Taxa de entrega</span><span>${brl(l.taxa)}</span></span>` : ''}</span></span>
         <span class="cells"><span class="cell cat">${esc(c.nome)}</span><span class="cell cli">${esc(l.contato_nome || '—')}</span><span class="cell forma">${l.forma ? formaCurta(l.forma) : '—'}</span><span class="cell sit">${sitHtml(l)}</span></span>
         <b class="pos">+${brl(total)}</b></button>`;
       const vendaChip = l.pedido_id ? ` <i class="chip">Venda #${esc(String(l.pedido_num || ''))}</i>` : '', qtd = l.pedido_id && l.quantidade ? esc(qtdFmt(l.quantidade)) + '× ' : '';
       return `
-      <button class="item" data-id="${l.id}"><span class="dot" style="--c:${esc(c.cor)}">${ico(e ? 'up' : 'down')}</span>
-        <span class="grow"><b>${qtd}${esc(l.descricao || c.nome)}${l.parcelas ? ` <i class="chip">${l.parcela}/${l.parcelas}</i>` : ''}</b><small>${partes}${l.status === 'pendente' ? ` <i class="chip warn">${rotSituacao(l.tipo).aberto}</i>` : ''}${vendaChip}</small>${taxa ? `<small class="entrega">inclui entrega ${brl(l.taxa)}</small>` : l._soEntrega ? '<small class="entrega">Taxa de entrega</small>' : ''}</span>
+      <button class="item" data-id="${l.id}">${tagSit(l)}<span class="dot" style="--c:${esc(c.cor)}">${ico(e ? 'up' : 'down')}</span>
+        <span class="grow"><b>${qtd}${esc(l.descricao || c.nome)}${l.parcelas ? ` <i class="chip">${l.parcela}/${l.parcelas}</i>` : ''}</b><small>${partes}${vendaChip}</small>${taxa ? `<small class="entrega">inclui entrega ${brl(l.taxa)}</small>` : l._soEntrega ? '<small class="entrega">Taxa de entrega</small>' : ''}</span>
         <span class="cells"><span class="cell cat">${esc(c.nome)}</span><span class="cell cli">${esc(l.contato_nome || '—')}</span><span class="cell forma">${l.forma ? formaCurta(l.forma) : '—'}</span><span class="cell sit">${sitHtml(l)}</span></span>
         <b class="${e ? 'pos' : 'neg'}">${e ? '+' : '−'}${brl(total)}</b></button>`; };
     const sinal = n => (n > 0 ? '+' : n < 0 ? '−' : '') + brl(Math.abs(n));
     const pinta = () => {
       const vis = Lanc.soEntregas ? lancSoEntregas(rows) : rows, t = lancTotais(vis), so = Lanc.tipo, agrupa = !Lanc.busca && !Lanc.soEntregas;
       const un = Lanc.busca ? vis.reduce((n, r) => n + (r.tipo === 'entrada' && !r.venda_id && r.pedido_id ? Number(r.quantidade) || 0 : 0), 0) : 0;
-      const R = lancResumo(vis, Lanc), ent = lancEntregas(doMes), pl = n => `${n} lançamento${n === 1 ? '' : 's'}`;
+      const R = lancResumo(vis, Lanc), ent = lancEntregas(todosMes || doMes), ab = lancAbastecimento(todosMes || doMes, Store.categorias), pl = n => `${n} lançamento${n === 1 ? '' : 's'}`;
       saldoBox.innerHTML = `<div class="saldo-card"><small>${esc(R.titulo)}</small><b class="big">${so === '' ? sinal(R.valor) : brl(R.valor)}</b><small class="formula">${esc(R.formula)} · ${pl(R.n)}${un ? ` · ${qtdFmt(Math.round(un * 1000) / 1000)} un.` : ''}</small>
         <span class="sub2">${so !== 'saida' ? `<span>${ico('up')} ${esc(R.e.rotulo)} <b>${brl(R.e.valor)}</b></span>` : ''}${so !== 'entrada' ? `<span>${ico('down')} ${esc(R.s.rotulo)} <b>${brl(R.s.valor)}</b></span>` : ''}</span></div>
         ${so !== 'saida' ? `<div class="k k-e"><small class="pos">${ico('up')} ${esc(R.e.rotulo)}</small><b>${brl(R.e.valor)}</b><i>${pl(R.e.n)}</i></div>` : ''}${so !== 'entrada' ? `<div class="k k-s"><small class="neg">${ico('down')} ${esc(R.s.rotulo)}</small><b>${brl(R.s.valor)}</b><i>${pl(R.s.n)}</i></div>` : ''}
-        <div class="k k-ent"><small>${ico('truck')} Entregas no período</small><b>${brl(ent.valor)}</b><i>${ent.n} entrega${ent.n === 1 ? '' : 's'}<span class="dk"> · taxas cobradas</span></i></div>`;
+        <div class="k k-ent"><small>${ico('truck')} Taxas de entrega</small><b>${brl(ent.valor)}</b><i>${ent.n} entrega${ent.n === 1 ? '' : 's'}</i></div>
+        ${ab.existe ? `<div class="k k-abast"><small>${ico('drop')} Abastecimento</small><b>${brl(ab.valor)}</b><i class="${ent.valor >= ab.valor ? 'pos' : 'neg'}">${ab.valor > 0 ? `taxas cobrem ${Math.round(ent.valor / ab.valor * 100)}%` : 'sem gasto no período'}</i></div>` : ''}`;
+      saldoBox.classList.toggle('com-abast', ab.existe);
       list.innerHTML = vis.length ? lancGrupos(vis).map(g => `<div class="dia"><span>${diaCurto(g.data)}</span><b class="${g.totais.saldo < 0 ? 'neg' : 'pos'}">${so === 'entrada' ? brl(g.totais.entradas) : so === 'saida' ? brl(g.totais.saidas) : sinal(g.totais.saldo)}</b></div>` + (agrupa ? lancPedidos(g.itens) : g.itens).map(itemHtml).join('')).join('')
       : `<div class="empty">${Lanc.busca || Lanc.soEntregas ? 'Nada encontrado com esse filtro.' : soPend ? 'Nenhuma conta em aberto.' : 'Nenhum lançamento neste período.<br>Toque em + para registrar o primeiro.'}</div>`; };
     pinta();

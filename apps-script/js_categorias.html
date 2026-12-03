@@ -52,11 +52,11 @@ const Cat = {
 
 App.register({ id: 'categorias', group: 'cadastros', label: 'Categorias', icon: 'tag', order: 30,
   async render(v) {
-    v.append(h(`<div class="head"><div><h1>Categorias</h1><small>Tipos de entradas e saídas</small></div><button class="btn primary" data-add>${ico('plus')} Nova</button></div>`));
+    v.append(topo({ titulo: 'Categorias', acao: `<button class="btn primary" data-add>${ico('plus')} Nova</button>` }));
     await Cat.reload();
     const group = (tipo, titulo) => {
       const rows = Store.categorias.filter(c => c.tipo === tipo);
-      return `<div class="sec-t">${titulo}</div><div class="list">${rows.length ? rows.map(c => `
+      return `<div class="sec-t">${titulo}</div><div class="list cols">${rows.length ? rows.map(c => `
         <button class="item" data-id="${c.id}"><span class="dot" style="--c:${esc(c.cor)}">${ico(tipo === 'entrada' ? 'up' : 'down')}</span>
           <span class="grow"><b>${esc(c.nome)}</b></span>${c.ativo ? '' : '<i class="chip">Inativa</i>'}</button>`).join('')
         : '<div class="empty">Nenhuma categoria.</div>'}</div>`;

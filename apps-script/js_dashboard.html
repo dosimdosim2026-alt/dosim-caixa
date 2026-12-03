@@ -69,14 +69,12 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
   async render(v) {
     Dash.periodo = Store.faixa ? 'intervalo' : (Dash.periodo === 'intervalo' ? 'mes' : Dash.periodo);   // o período personalizado vale para o app todo
     const p = Dash.periodo, ref = p === 'intervalo' ? '' : Dash.ref(), hoje = today();
-    v.append(topo({ titulo: 'Painel', periodo: periodoCurto(p === 'intervalo' ? '' : ref) }));
-    $('[data-per]', v).onclick = () => Periodo.abrir(() => { if (!Store.faixa) Dash.periodo = 'mes'; App.refresh(); });
-    const barra = h(`<div class="pbar"><div class="seg compact">${[['dia', 'Dia'], ['mes', 'Mês'], ['ano', 'Ano']].map(([k, t]) => `<button data-periodo="${k}" class="${p === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-      ${p === 'intervalo' ? `<button class="chip-t on" data-per>${esc(faixaLabel(Store.faixa))}</button>`
-        : `<span class="plabel">${esc(periodLabel(p, ref))}</span><button class="ib" data-shift="-1" aria-label="Período anterior">‹</button><button class="ib" data-shift="1" aria-label="Próximo período">›</button>`}</div>`);
-    barra.addEventListener('click', e => {
+    const cab = topo({ titulo: 'Painel', periodo: periodoCurto(p === 'intervalo' ? '' : ref), nav: p !== 'intervalo' });
+    v.append(cab);
+    const barra = h(`<div class="seg pseg">${[['dia', 'Dia'], ['mes', 'Mês'], ['ano', 'Ano']].map(([k, t]) => `<button data-periodo="${k}" class="${p === k ? 'on' : ''}">${t}</button>`).join('')}</div>`);
+    const aoClicar = e => {
       const t = e.target.closest('[data-periodo]'), sh = e.target.closest('[data-shift]');
-      if (e.target.closest('[data-per]') || (t && t.dataset.periodo === 'intervalo')) return Periodo.abrir(() => { if (!Store.faixa) Dash.periodo = 'mes'; App.refresh(); });
+      if (e.target.closest('[data-per]')) return Periodo.abrir(() => { if (!Store.faixa) Dash.periodo = 'mes'; App.refresh(); });
       if (t && t.dataset.periodo !== p) {
         const novo = t.dataset.periodo; Store.faixa = null;
         if (novo === 'dia') Dash.dia = Store.mes === hoje.slice(0, 7) ? hoje : Store.mes + '-01';
@@ -85,7 +83,8 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
         Dash.periodo = novo; App.refresh();
       }
       if (sh) { Dash.set(periodShift(p, ref, +sh.dataset.shift)); App.refresh(); }
-    });
+    };
+    barra.addEventListener('click', aoClicar); cab.addEventListener('click', aoClicar);
     v.append(barra);
 
     const d = await API.call('dashboard.summary', { periodo: p, ref, hoje, de: Store.faixa ? Store.faixa.de : undefined, ate: Store.faixa ? Store.faixa.ate : undefined });
@@ -126,7 +125,7 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
       : `<div class="empty">Nenhuma venda de produto neste ${{ dia: 'dia', mes: 'mês', ano: 'ano' }[p]}.</div>`}<small>Pela data da venda.</small></div>`;
     v.append(h(`<div>
       <div class="kpis">
-        <div class="card kpi hero"><span>Saldo ${de}</span><b>${brl(d.saldo)}</b></div>
+        <div class="card kpi hero"><span>Saldo ${de}</span><b data-saldo>${brl(d.saldo)}</b></div>
         <div class="card kpi"><span class="pos">${ico('up')} Entradas</span><b>${brl(d.entradas)}</b></div>
         <div class="card kpi"><span class="neg">${ico('down')} Saídas</span><b>${brl(d.saidas)}</b></div>
         <div class="card kpi wide"><span>${ico('clock')} A pagar (em aberto)</span><b class="neg">${brl(d.contasPagar.total)}</b>
@@ -140,6 +139,7 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
           <div class="row" style="gap:16px;margin-top:6px"><small><b class="pos">●</b> Entradas</small><small><b class="neg">●</b> Saídas</small></div></div>
         <div class="card"><h3>Maiores saídas</h3>${cats}</div>
       </div>${mov}${tabela}${ranking}${pend}</div>`));
+    UI.countUp($('[data-saldo]', v), d.saldo);   // só o Saldo do mês anima
 
     const radar = $('#radar', v), todos = [...d.contasPagar.itens, ...d.contasReceber.itens];
     radar.addEventListener('click', e => {
