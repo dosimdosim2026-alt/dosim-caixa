@@ -6,7 +6,7 @@ const lê = f => fs.readFileSync(path.join(__dirname, '..', '..', 'apps-script',
 const css = lê('css.html'), core = lê('js_core.html'), lanc = lê('js_lancamentos.html'), dash = lê('js_dashboard.html');
 describe('REG-032 — etiqueta dobrada na borda superior (celular) e navegador único do Painel', () => {
   test('cada lançamento no celular tem a etiqueta dobrada (aba que passa a borda, dobra escura à esquerda)', () => {
-    assert.ok((lanc.match(/<span class="tg /g) || []).length >= 2, 'linha simples e venda com vários produtos');
+    assert.ok((lanc.match(/\$\{tagSit\(l\)\}/g) || []).length >= 2, 'linha simples e venda com vários produtos'); assert.match(lanc, /<span class="tg \$\{t\.cls\}">/);
     assert.match(css, /\.tg\{[^}]*border-radius:0 0 9px 9px/); assert.match(css, /\.tg::before\{[^}]*clip-path/); assert.match(css, /\.tg::after\{[^}]*clip-path/);
   });
   test('a pílula de status solta na linha (que era cortada) saiu da linha pequena', () => {

@@ -3,6 +3,15 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.16.1] - 2026-12-03
+
+### Cartões de Lançamentos mais limpos + modo leitura
+- **Tocar no lançamento abre o detalhe em modo leitura** (valor, situação, produtos da venda, categoria, cliente/fornecedor, **forma de pagamento**, datas). O **lápis** no canto (no desktop aparece "Editar") abre o formulário. Vale também para os itens do Painel.
+- **Cartão sem forma de pagamento** (ela fica só no detalhe). Pago mostra só a data ("em 01/12"), sem repetir o que a etiqueta já diz.
+- **Etiqueta "A receber · N dias"** (ou "A pagar · N dias"): N = dias esperando desde a data da venda; "hoje" e "1 dia" tratados. Fica **vermelha** quando o vencimento já passou, sem escrever "vencido".
+- **"Venda #n" na linha pequena** (antes virava um chip espremido); o nome trunca com reticências. A lista de produtos ocupa a largura do cartão, alinhando os valores. Mais respiro entre a etiqueta e o valor.
+- Testes: `tests/frontend/cartao-leitura.test.js` (REG-033, REG-034, REG-035). Só o app (PWA) muda; servidor igual (`minServidor` 1.14.0).
+
 ## [1.16.0] - 2026-12-03
 
 ### Refinamento visual dos cards

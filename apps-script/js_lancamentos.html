@@ -4,6 +4,18 @@ const rotSituacao = tipo => tipo === 'entrada' ? { pago: 'Recebido', aberto: 'A 
   : tipo === 'saida' ? { pago: 'Pago', aberto: 'A pagar', chipPago: 'Pagas' } : { pago: 'Concluído', aberto: 'Em aberto', chipPago: 'Concluídas' };
 const diaCurto = iso => { const d = new Date(iso + 'T12:00:00'); return isNaN(d) ? esc(iso) : d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '') + ', ' + fmtDate(iso); };
 const temEntrega = r => Number(r.taxa) > 0 || !!r.venda_id;
+/** Dias que o lançamento está esperando (desde a data da venda/compra até hoje; nunca negativo). */
+function diasEspera(iso, hoje) {
+  const t = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+  return Math.max(0, Math.round((t(hoje) - t(iso)) / 86400000));
+}
+/** Texto e cor da etiqueta: concluído = verde; em aberto = "A receber · N dias" (âmbar; vermelha se o vencimento já passou). */
+function tagSitInfo(l, hoje) {
+  const rs = rotSituacao(l.tipo);
+  if (l.status !== 'pendente') return { txt: rs.pago, cls: 'ok' };
+  const n = diasEspera(l.data, hoje), late = vencInfo(l.vencimento || l.data, hoje).dias < 0;
+  return { txt: `${rs.aberto} · ${n === 0 ? 'hoje' : n === 1 ? '1 dia' : n + ' dias'}`, cls: late ? 'late' : 'warn' };
+}
 /** Busca (cliente, item, categoria, forma) e filtro "Entregas" sobre a lista já carregada. */
 function lancFiltra(rows, busca, soEntregas) {
   const q = norm(busca);
@@ -226,7 +238,33 @@ function vendaForm(rows, inicial) {
 
 const Lanc = {
   /** Abre a venda inteira (se o lançamento é de uma venda com vários produtos) ou o lançamento simples. */
-  abrir(row, pool) { if (row && row.pedido_id) vendaForm((pool || []).filter(x => x.pedido_id === row.pedido_id)); else Lanc.form(row); },
+  abrir(row, pool) { if (row) Lanc.ver(row, pool); },
+  /** Abre o formulário de edição (venda inteira, se for de uma venda com vários produtos). */
+  editar(row, pool) { if (row && row.pedido_id) vendaForm((pool || []).filter(x => x.pedido_id === row.pedido_id)); else Lanc.form(row); },
+  /** Detalhe em modo leitura: tudo do lançamento (inclusive a forma de pagamento); o lápis do cabeçalho leva ao formulário. */
+  ver(row, pool) {
+    const venda = row.pedido_id ? (pool || []).filter(x => x.pedido_id === row.pedido_id) : [], ehV = venda.length > 0, rows = ehV ? venda : [row];
+    const e = row.tipo === 'entrada', c = catOf(row.categoria_id), hoje = today(), t = tagSitInfo(row, hoje);
+    const taxa = rows.reduce((s, r) => s + Math.round(Number(r.taxa || 0) * 100), 0) / 100, total = rows.reduce((s, r) => s + Math.round(Number(r.valor || 0) * 100), 0) / 100 + taxa;
+    const forma = (FORMAS.find(f => f[0] === row.forma) || [])[1] || 'Não informado';
+    const nome = ehV ? (row.contato_nome || 'Venda') : ((row.pedido_id && row.quantidade ? qtdFmt(row.quantidade) + '× ' : '') + (row.descricao || c.nome));
+    const titulo = ehV ? `Venda #${row.pedido_num || ''}` : row.parcelas ? `Parcela ${row.parcela}/${row.parcelas}` : e ? 'Entrada' : 'Saída';
+    const L = (k, v) => v ? `<div class="rd-r"><span>${k}</span><b>${v}</b></div>` : '';
+    const vi = row.vencimento ? vencInfo(row.vencimento, hoje) : null, venc = vi ? fmtDMA(row.vencimento) + (row.status === 'pendente' && vi.dias <= 7 ? ` · ${vi.texto}` : '') : '';
+    const prod = ehV ? `<div class="rd-prod">${rows.map(i => `<div><span>${esc(qtdFmt(i.quantidade))}× ${esc(i.descricao)}</span><b>${brl(i.valor)}</b></div>`).join('')}${taxa ? `<div class="ent"><span>Taxa de entrega</span><b>${brl(taxa)}</b></div>` : ''}<div class="tot"><span>Total da venda</span><b>${brl(total)}</b></div></div>` : '';
+    const body = `<div class="rd-hero"><span class="dot" style="--c:${esc(c.cor)}">${ico(e ? 'up' : 'down')}</span><div class="rd-nome"><b>${esc(nome)}</b></div></div>
+      <div class="rd-val ${e ? 'pos' : 'neg'}">${e ? '+' : '−'}${brl(total)}<i class="rd-st ${t.cls}">${esc(t.txt)}</i></div>
+      ${prod}
+      <div class="rd-box">${L('Categoria', esc(c.nome))}${L(e ? 'Cliente' : 'Fornecedor', row.contato_nome ? esc(row.contato_nome) : '')}${L(e ? 'Forma de recebimento' : 'Forma de pagamento', esc(forma))}
+        ${L(e ? 'Data da venda' : 'Data da compra', fmtDMA(row.data))}${L('Vencimento', venc)}${L(e ? 'Recebido em' : 'Pago em', row.status === 'pago' ? fmtDMA(row.data_pagamento || row.vencimento || row.data) : '')}
+        ${!ehV && taxa ? L('Valor', brl(total - taxa)) + L('Taxa de entrega', brl(taxa)) : ''}</div>`;
+    UI.modal(titulo, body, (box, close) => {
+      const head = box.parentNode.querySelector('.sh-head'), x = $('[data-x]', head), g = h('<span class="sh-act"></span>');
+      const ed = h(`<button class="ib ed" data-editar aria-label="Editar">${ico('edit')}<span>Editar</span></button>`);
+      x.before(g); g.append(ed, x);
+      ed.onclick = () => { close(); Lanc.editar(row, pool); };
+    });
+  },
   tipo: '', situacao: '', busca: '', soEntregas: false,
   /** Dar baixa: pergunta a data do pagamento (dia em que o dinheiro saiu/entrou) e a forma usada. */
   baixa(item) {
@@ -483,20 +521,20 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
     const list = h('<div class="list lanc"></div>');
     const sitHtml = l => l.status === 'pendente' ? `<i class="chip warn">${rotSituacao(l.tipo).aberto}</i> <small class="muted">${(() => { const i = vencInfo(l.vencimento || l.data, hoje); return i.texto; })()}</small>` : `<i class="chip ok">${rotSituacao(l.tipo).pago}</i> <small class="muted">${fmtDate(l.data_pagamento || l.vencimento || l.data)}</small>`;
     // Etiqueta dobrada na borda superior: situação do lançamento (no desktop a tabela tem a coluna Situação)
-    const tagSit = l => l.status === 'pendente' ? `<span class="tg warn">${esc(rotSituacao(l.tipo).aberto)}</span>` : `<span class="tg ok">${esc(rotSituacao(l.tipo).pago)}</span>`;
+    const tagSit = l => { const t = tagSitInfo(l, hoje); return `<span class="tg ${t.cls}">${esc(t.txt)}</span>`; };
     const itemHtml = l => {
       const c = catOf(l.categoria_id), e = l.tipo === 'entrada', dt = l.vencimento || l.data;
-      const quando = l.status === 'pendente' ? (() => { const i = vencInfo(dt, hoje); return `<span class="due ${i.cls}">${i.texto}</span>`; })() : (e ? 'Recebido ' : 'Pago ') + fmtDate(l.data_pagamento || dt);
-      const partes = [esc(c.nome), quando, l.forma ? formaCurta(l.forma) : '', l.contato_nome ? esc(l.contato_nome) : ''].filter(Boolean).join(' · ');
+      const quando = l.status === 'pendente' ? (() => { const i = vencInfo(dt, hoje); return `<span class="due ${i.cls}">${i.texto}</span>`; })() : 'em ' + fmtDate(l.data_pagamento || dt);   // a etiqueta já diz Recebido/Pago
+      const partes = [esc(c.nome), quando, l.contato_nome ? esc(l.contato_nome) : ''].filter(Boolean).join(' · ');   // a forma só aparece no detalhe
       const taxa = Number(l.taxa) > 0, total = Number(l.valor) + Number(l.taxa || 0);
       if (l._pedido) return `
       <button class="item pedido" data-id="${l.id}">${tagSit(l)}<span class="dot" style="--c:${esc(c.cor)}">${ico('up')}</span>
-        <span class="grow"><b>${esc(l.contato_nome || 'Venda')} <i class="chip">Venda #${esc(String(l.pedido_num || ''))}</i></b>
-          <small>${l.itens.length} produto${l.itens.length > 1 ? 's' : ''} · ${quando}${l.forma ? ' · ' + formaCurta(l.forma) : ''}</small>
+        <span class="grow"><b>${esc(l.contato_nome || 'Venda')}</b>
+          <small>Venda #${esc(String(l.pedido_num || ''))} · ${quando}</small>
           <span class="sub">${l.itens.map(i => `<span class="l"><span>${esc(qtdFmt(i.quantidade))}× ${esc(i.descricao)}</span><span>${brl(i.valor)}</span></span>`).join('')}${taxa ? `<span class="l entrega"><span>Taxa de entrega</span><span>${brl(l.taxa)}</span></span>` : ''}</span></span>
         <span class="cells"><span class="cell cat">${esc(c.nome)}</span><span class="cell cli">${esc(l.contato_nome || '—')}</span><span class="cell forma">${l.forma ? formaCurta(l.forma) : '—'}</span><span class="cell sit">${sitHtml(l)}</span></span>
         <b class="pos">+${brl(total)}</b></button>`;
-      const vendaChip = l.pedido_id ? ` <i class="chip">Venda #${esc(String(l.pedido_num || ''))}</i>` : '', qtd = l.pedido_id && l.quantidade ? esc(qtdFmt(l.quantidade)) + '× ' : '';
+      const vendaChip = l.pedido_id ? ` · Venda #${esc(String(l.pedido_num || ''))}` : '', qtd = l.pedido_id && l.quantidade ? esc(qtdFmt(l.quantidade)) + '× ' : '';
       return `
       <button class="item" data-id="${l.id}">${tagSit(l)}<span class="dot" style="--c:${esc(c.cor)}">${ico(e ? 'up' : 'down')}</span>
         <span class="grow"><b>${qtd}${esc(l.descricao || c.nome)}${l.parcelas ? ` <i class="chip">${l.parcela}/${l.parcelas}</i>` : ''}</b><small>${partes}${vendaChip}</small>${taxa ? `<small class="entrega">inclui entrega ${brl(l.taxa)}</small>` : l._soEntrega ? '<small class="entrega">Taxa de entrega</small>' : ''}</span>

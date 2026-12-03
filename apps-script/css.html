@@ -235,10 +235,22 @@ svg.chart text.v{font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--
 @media(min-width:900px){.sbox{display:flex;flex:0 1 340px;order:0}.lupa{display:none}.head2{flex-wrap:nowrap}.saldo-card{max-width:520px}.hs{margin:0 0 10px;padding:0;flex-wrap:wrap;overflow:visible}}
 /* Etiqueta dobrada (aba que passa a borda superior do cartão) e navegador único do Painel */
 .tg{position:absolute;top:-12px;right:18px;height:28px;padding:12px 12px 0;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 90%,#fff),var(--c));color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.03em;display:flex;align-items:center;border-radius:0 0 9px 9px;box-shadow:0 2px 3px -1px rgba(0,0,0,.22);pointer-events:none;--c:#d97706}
-.tg.ok{--c:var(--in)}
+.tg.ok{--c:var(--in)}.tg.late{--c:var(--danger)}
 .tg::before{content:"";position:absolute;left:-6px;top:0;width:6px;height:12px;background:color-mix(in srgb,var(--c) 50%,#000);clip-path:polygon(100% 0,0 100%,100% 100%)}
 .tg::after{content:"";position:absolute;right:-5px;top:0;width:5px;height:12px;background:rgba(0,0,0,.2);clip-path:polygon(0 0,100% 100%,0 100%)}
-.list.lanc .item{position:relative;margin-top:14px;padding-top:18px}.list.lanc .dia+.item{margin-top:14px}
+.list.lanc .item{position:relative;margin-top:14px;padding-top:22px}.list.lanc .dia+.item{margin-top:14px}
+/* Detalhe em modo leitura (abre ao tocar no lançamento; o lápis leva ao formulário) */
+.sh-act{display:flex;align-items:center;gap:8px}.ib.ed span{display:none}
+.rd-hero{display:flex;align-items:center;gap:12px}.rd-nome{min-width:0}.rd-nome b{display:block;font-size:17px;overflow-wrap:anywhere}.rd-nome small{color:var(--muted);font-size:13px}
+.rd-val{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:10px 0 16px;font-size:30px;font-weight:800;letter-spacing:-.03em}.rd-val.pos{color:var(--in)}.rd-val.neg{color:var(--out)}
+.rd-st{font-style:normal;font-size:12px;font-weight:700;letter-spacing:0;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,#d97706 16%,transparent);color:#b45309}
+.rd-st.ok{background:color-mix(in srgb,var(--in) 16%,transparent);color:var(--in)}.rd-st.late{background:color-mix(in srgb,var(--danger) 16%,transparent);color:var(--danger)}
+.rd-box,.rd-prod{border:1px solid var(--border);border-radius:14px;overflow:hidden}.rd-prod{margin-bottom:12px}
+.rd-r,.rd-prod>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:11px 14px;border-top:1px solid var(--border);font-size:14px}
+.rd-r:first-child,.rd-prod>div:first-child{border-top:0}
+.rd-r span{color:var(--muted);flex:none}.rd-r b{font-weight:600;text-align:right;overflow-wrap:anywhere}
+.rd-prod>div{border-top-style:dashed}.rd-prod .ent{color:var(--primary)}.rd-prod .tot{border-top-style:solid;background:var(--surface-2);font-size:15px}.rd-prod .tot b{font-size:16px}
+@media(min-width:900px){.sh-act .ib.ed{width:auto;padding:0 14px;gap:6px;display:inline-flex;align-items:center;font-size:13.5px;font-weight:600;color:var(--primary)}.ib.ed span{display:inline}.rd-val{font-size:34px}}
 .pill.navp{padding:0 4px;gap:0}.pill.navp button{border:0;background:none;color:var(--muted);font-size:20px;line-height:1;width:32px;height:32px;display:grid;place-items:center;border-radius:99px;cursor:pointer}.pill.navp button.mid{width:auto;padding:0 8px;display:flex;align-items:center;gap:4px;color:var(--text);font-size:14px;font-weight:700}
 .pill.navp button:active{background:var(--surface-2)}
 .pseg{display:flex;margin:0 0 10px}.pseg button{flex:1;height:36px}
@@ -299,6 +311,14 @@ svg.chart text.v{font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--
   .fab{bottom:calc(84px + env(safe-area-inset-bottom))}
   main#view{padding-top:10px}
   .item{padding:9px 12px;gap:10px}.dot{width:34px;height:34px;border-radius:10px}.list{gap:6px}
+  /* venda com produtos: a lista ocupa a largura toda do cartão, então os valores ficam todos na mesma coluna da direita */
+  .list.lanc .item.pedido{display:grid;grid-template-columns:34px minmax(0,1fr) auto;column-gap:10px;row-gap:0;align-items:center}
+  .list.lanc .item.pedido .grow{display:contents}
+  .list.lanc .item.pedido .dot{grid-column:1;grid-row:1/3}
+  .list.lanc .item.pedido .grow>b{grid-column:2;grid-row:1;align-self:end;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .list.lanc .item.pedido .grow>small{grid-column:2;grid-row:2;align-self:start;min-width:0}
+  .list.lanc .item.pedido>b:last-child{grid-column:3;grid-row:1/3}
+  .list.lanc .item.pedido .sub{grid-column:1/-1;grid-row:3}
   .dia{padding:6px 4px 0}
   :root{--topbar:0px}
 }
