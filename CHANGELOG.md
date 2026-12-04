@@ -3,6 +3,13 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.16.2] - 2026-12-04
+
+### Correções na etiqueta e na linha dos cartões
+- **Lançamento com data futura** (parcelas de 10/12, 10/01/27…) não mostra mais "A pagar · hoje": a etiqueta fica só "A pagar" até a data chegar.
+- **Sem duplicidade:** os dias de espera aparecem **só na etiqueta** ("A receber · 2 dias"). A linha pequena mostra apenas a data de vencimento ("Venceu 01/12" / "Vence 10/12"), sem repetir "há 2 dias".
+- Testes: `tests/frontend/cartao-leitura.test.js`. Só o app (PWA) muda; servidor igual (`minServidor` 1.14.0).
+
 ## [1.16.1] - 2026-12-03
 
 ### Cartões de Lançamentos mais limpos + modo leitura

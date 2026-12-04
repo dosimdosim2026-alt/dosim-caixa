@@ -30,6 +30,14 @@ describe('REG-033 — etiqueta com dias de espera e cor de atraso', () => {
     assert.equal(p.cls, 'ok'); assert.equal(p.txt, 'Recebido');
   });
   test('sem vencimento usa a data do lançamento', () => assert.equal(J(`tagSitInfo({tipo:'entrada',status:'pendente',data:'2026-12-03'},'2026-12-03')`).cls, 'warn'));
+  test('data futura (parcela) não vira "hoje": só "A pagar", sem dias', () => {
+    assert.equal(J(`tagSitInfo({tipo:'saida',status:'pendente',data:'2026-12-10',vencimento:'2026-12-10'},'2026-12-03')`).txt, 'A pagar');
+    assert.equal(J(`tagSitInfo({tipo:'saida',status:'pendente',data:'2027-01-10',vencimento:'2027-01-10'},'2026-12-03')`).txt, 'A pagar');
+  });
+  test('a linha pequena não repete os dias da etiqueta: mostra só a data de vencimento', () => {
+    const q = lanc.slice(lanc.indexOf('const quando'), lanc.indexOf('const partes'));
+    assert.ok(!/i\.texto/.test(q)); assert.match(q, /'Venceu ' : 'Vence '/);
+  });
   test('CSS: etiqueta vermelha .tg.late', () => assert.match(css, /\.tg\.late\{[^}]*--c:var\(--danger\)/));
 });
 

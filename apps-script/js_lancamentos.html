@@ -14,6 +14,7 @@ function tagSitInfo(l, hoje) {
   const rs = rotSituacao(l.tipo);
   if (l.status !== 'pendente') return { txt: rs.pago, cls: 'ok' };
   const n = diasEspera(l.data, hoje), late = vencInfo(l.vencimento || l.data, hoje).dias < 0;
+  if (l.data > hoje) return { txt: rs.aberto, cls: late ? 'late' : 'warn' };   // data futura (ex.: parcela): ainda não começou a esperar
   return { txt: `${rs.aberto} · ${n === 0 ? 'hoje' : n === 1 ? '1 dia' : n + ' dias'}`, cls: late ? 'late' : 'warn' };
 }
 /** Busca (cliente, item, categoria, forma) e filtro "Entregas" sobre a lista já carregada. */
@@ -524,7 +525,7 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
     const tagSit = l => { const t = tagSitInfo(l, hoje); return `<span class="tg ${t.cls}">${esc(t.txt)}</span>`; };
     const itemHtml = l => {
       const c = catOf(l.categoria_id), e = l.tipo === 'entrada', dt = l.vencimento || l.data;
-      const quando = l.status === 'pendente' ? (() => { const i = vencInfo(dt, hoje); return `<span class="due ${i.cls}">${i.texto}</span>`; })() : 'em ' + fmtDate(l.data_pagamento || dt);   // a etiqueta já diz Recebido/Pago
+      const quando = l.status === 'pendente' ? (() => { const i = vencInfo(dt, hoje), d = dt.slice(0, 4) === hoje.slice(0, 4) ? fmtDate(dt) : fmtDMA(dt); return `<span class="due ${i.cls}">${i.dias < 0 ? 'Venceu ' : 'Vence '}${d}</span>`; })() : 'em ' + fmtDate(l.data_pagamento || dt);   // a etiqueta já diz Recebido/Pago
       const partes = [esc(c.nome), quando, l.contato_nome ? esc(l.contato_nome) : ''].filter(Boolean).join(' · ');   // a forma só aparece no detalhe
       const taxa = Number(l.taxa) > 0, total = Number(l.valor) + Number(l.taxa || 0);
       if (l._pedido) return `
