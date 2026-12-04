@@ -39,7 +39,7 @@ const Cat = {
     UI.modal('Não dá para excluir ainda', body, (box, close) => box.addEventListener('click', async e => {
       if (e.target.closest('[data-ver]')) {
         const x = u.exemplos[0]; if (x && x.data) Store.mes = String(x.data).slice(0, 7);
-        Lanc.tipo = ''; Lanc.situacao = ''; Lanc.soEntregas = false; Lanc.busca = s.nome; close(); fechaForm(); App.go('lancamentos');
+        Lanc.tipo = ''; Lanc.situacao = ''; Lanc.soEntregas = false; Lanc.fCats = []; Lanc.fFormas = []; Lanc.busca = s.nome; close(); fechaForm(); App.go('lancamentos');
       }
       if (e.target.closest('[data-cat]')) { close(); fechaForm(); App.go('catalogo'); }
       const ina = e.target.closest('[data-inativa]');

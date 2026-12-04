@@ -3,6 +3,15 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.17.0] - 2026-12-04
+
+### Lançamentos no desktop — tabela refinada com filtros no cabeçalho
+- **Cabeçalho fixo** na rolagem vertical e **barra de total fixa** no rodapé da tabela: "Total do período" ou **"Total filtrado"** (Recebido, Pago e Saldo realizado do que está na tela, com o que ainda está em aberto na linha de baixo). Respeita busca, chips e filtros de coluna.
+- **Filtros direto no cabeçalho:** Categoria e Forma (várias opções marcáveis, com contagem) e Situação (Todas / Em aberto / Concluídas). O filtro vale junto com a busca e os chips; os ativos aparecem como chips removíveis acima da tabela, com "Limpar filtros". Painel interno (Esc ou clique fora fecha).
+- **Nova organização das linhas:** o nome ocupa toda a largura (sem abreviar à toa) e, embaixo, a linha de apoio mostra o cliente/fornecedor ou "Venda #n · produtos". A coluna Cliente/Fornecedor saiu (o cliente já está no nome). Situação em etiqueta colorida com linha de apoio ("Venceu 01/12", "em 02/12"). Linhas mais altas e arejadas.
+- **Corrigido:** a faixa branca abaixo de cada data (uma margem do celular vazava para o desktop).
+- Celular não muda. Testes: REG-040 e REG-041. Só o app (PWA) muda; servidor igual (`minServidor` 1.14.0).
+
 ## [1.16.5] - 2026-12-04
 
 ### Ajustes — botões do Backup

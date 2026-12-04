@@ -18,10 +18,12 @@ function tagSitInfo(l, hoje) {
   return { txt: `${rs.aberto} · ${n === 0 ? 'hoje' : n === 1 ? '1 dia' : n + ' dias'}`, cls: late ? 'late' : 'warn' };
 }
 /** Busca (cliente, item, categoria, forma) e filtro "Entregas" sobre a lista já carregada. */
-function lancFiltra(rows, busca, soEntregas) {
-  const q = norm(busca);
+function lancFiltra(rows, busca, soEntregas, col) {
+  const q = norm(busca), cats = (col && col.cats) || [], formas = (col && col.formas) || [];
   return rows.filter(r => {
     if (soEntregas && !temEntrega(r)) return false;
+    if (cats.length && cats.indexOf(r.categoria_id) < 0) return false;   // filtros do cabeçalho da tabela (desktop)
+    if (formas.length && formas.indexOf(r.forma || '') < 0) return false;
     if (!q) return true;
     return norm([r.descricao, r.contato_nome, catOf(r.categoria_id).nome, r.forma ? formaCurta(r.forma) : '', Number(r.taxa) > 0 ? 'taxa de entrega entrega' : '', r.pedido_num ? 'venda #' + r.pedido_num + ' ' + r.pedido_num : ''].join(' ')).includes(q);
   });
@@ -275,7 +277,7 @@ const Lanc = {
       ed.onclick = () => { close(); Lanc.editar(row, pool); };
     });
   },
-  tipo: '', situacao: '', busca: '', soEntregas: false,
+  tipo: '', situacao: '', busca: '', soEntregas: false, fCats: [], fFormas: [],
   /** Dar baixa: pergunta a data do pagamento (dia em que o dinheiro saiu/entrou) e a forma usada. */
   baixa(item) {
     const pagar = item.tipo === 'saida';
@@ -526,10 +528,16 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
     // tocar de novo na situação ativa desliga o filtro (antes havia o chip "Todas")
     v.addEventListener('click', ev => { const b = ev.target.closest('.chips[data-f="situacao"] button'); if (b && b.dataset.v === Lanc.situacao) { ev.stopImmediatePropagation(); Lanc.situacao = ''; App.refresh(); } }, true);
     bindSeg(v, Lanc, () => App.refresh());
-    let rows = lancFiltra(base, Lanc.busca, Lanc.soEntregas);
+    const colF = () => ({ cats: Lanc.fCats, formas: Lanc.fFormas });
+    let rows = lancFiltra(base, Lanc.busca, Lanc.soEntregas, colF());
     const hoje = today();
-    const list = h('<div class="list lanc"></div>');
-    const sitHtml = l => l.status === 'pendente' ? `<i class="chip warn">${rotSituacao(l.tipo).aberto}</i> <small class="muted">${(() => { const i = vencInfo(l.vencimento || l.data, hoje); return i.texto; })()}</small>` : `<i class="chip ok">${rotSituacao(l.tipo).pago}</i> <small class="muted">${fmtDate(l.data_pagamento || l.vencimento || l.data)}</small>`;
+    const list = h('<div class="list lanc"></div>'), foot = h('<div class="tfoot"></div>'), fbar = h('<div class="fbar"></div>');
+    let head;   // cabeçalho da tabela (desktop); criado logo abaixo, antes do primeiro pinta()
+    const sitHtml = l => {
+      const t = tagSitInfo(l, hoje), dt = l.vencimento || l.data;
+      const apoio = l.status === 'pendente' ? (() => { const i = vencInfo(dt, hoje); return (i.dias < 0 ? 'Venceu ' : 'Vence ') + (dt.slice(0, 4) === hoje.slice(0, 4) ? fmtDate(dt) : fmtDMA(dt)); })() : 'em ' + fmtDate(l.data_pagamento || dt);
+      return `<span class="stp ${t.cls}">${esc(t.txt)}</span><small>${apoio}</small>`; };
+    const catCell = c => `<span class="cell cat"><i style="background:${esc(c.cor)}"></i>${esc(c.nome)}</span>`;
     // Etiqueta dobrada na borda superior: situação do lançamento (no desktop a tabela tem a coluna Situação)
     const tagSit = l => { const t = tagSitInfo(l, hoje); return `<span class="tg ${t.cls}">${esc(t.txt)}</span>`; };
     const itemHtml = l => {
@@ -538,17 +546,18 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
       const partes = [esc(c.nome), quando, l.contato_nome ? esc(l.contato_nome) : ''].filter(Boolean).join(' · ');   // a forma só aparece no detalhe
       const taxa = Number(l.taxa) > 0, total = Number(l.valor) + Number(l.taxa || 0);
       if (l._pedido) return `
-      <button class="item pedido" data-id="${l.id}">${tagSit(l)}<span class="dot" style="--c:${esc(c.cor)}">${ico('up')}</span>
+      <button class="item pedido" data-id="${l.id}" data-t="in">${tagSit(l)}<span class="dot" style="--c:${esc(c.cor)}">${ico('up')}</span>
         <span class="grow"><b>${esc(l.contato_nome || 'Venda')}</b>
           <small>Venda #${esc(String(l.pedido_num || ''))} · ${quando}</small>
-          <span class="sub">${l.itens.map(i => `<span class="l"><span>${esc(qtdFmt(i.quantidade))}× ${esc(i.descricao)}</span><span>${brl(i.valor)}</span></span>`).join('')}${taxa ? `<span class="l entrega"><span>Taxa de entrega</span><span>${brl(l.taxa)}</span></span>` : ''}</span></span>
-        <span class="cells"><span class="cell cat">${esc(c.nome)}</span><span class="cell cli">${esc(l.contato_nome || '—')}</span><span class="cell forma">${l.forma ? formaCurta(l.forma) : '—'}</span><span class="cell sit">${sitHtml(l)}</span></span>
+          <span class="sub"><span class="vn">Venda #${esc(String(l.pedido_num || ''))} · </span>${l.itens.map(i => `<span class="l"><span>${esc(qtdFmt(i.quantidade))}× ${esc(i.descricao)}</span><span>${brl(i.valor)}</span></span>`).join('')}${taxa ? `<span class="l entrega"><span>Taxa de entrega</span><span>${brl(l.taxa)}</span></span>` : ''}</span></span>
+        <span class="cells">${catCell(c)}<span class="cell forma">${l.forma ? formaCurta(l.forma) : '—'}</span><span class="cell sit">${sitHtml(l)}</span></span>
         <b class="pos">+${brl(total)}</b></button>`;
+      const dsub0 = [l.contato_nome ? (e ? 'Cliente · ' : 'Fornecedor · ') + esc(l.contato_nome) : '', l.pedido_id ? 'Venda #' + esc(String(l.pedido_num || '')) : '', taxa ? 'inclui entrega ' + brl(l.taxa) : l._soEntrega ? 'Taxa de entrega' : ''].filter(Boolean).join(' · '), dsub = dsub0 ? `<small class="dsub">${dsub0}</small>` : '';
       const vendaChip = l.pedido_id ? ` · Venda #${esc(String(l.pedido_num || ''))}` : '', qtd = l.pedido_id && l.quantidade ? esc(qtdFmt(l.quantidade)) + '× ' : '';
       return `
-      <button class="item" data-id="${l.id}">${tagSit(l)}<span class="dot" style="--c:${esc(c.cor)}">${ico(e ? 'up' : 'down')}</span>
-        <span class="grow"><b>${qtd}${esc(l.descricao || c.nome)}${l.parcelas ? ` <i class="chip">${l.parcela}/${l.parcelas}</i>` : ''}</b><small>${partes}${vendaChip}</small>${taxa ? `<small class="entrega">inclui entrega ${brl(l.taxa)}</small>` : l._soEntrega ? '<small class="entrega">Taxa de entrega</small>' : ''}</span>
-        <span class="cells"><span class="cell cat">${esc(c.nome)}</span><span class="cell cli">${esc(l.contato_nome || '—')}</span><span class="cell forma">${l.forma ? formaCurta(l.forma) : '—'}</span><span class="cell sit">${sitHtml(l)}</span></span>
+      <button class="item" data-id="${l.id}" data-t="${e ? 'in' : 'out'}">${tagSit(l)}<span class="dot" style="--c:${esc(c.cor)}">${ico(e ? 'up' : 'down')}</span>
+        <span class="grow"><b>${qtd}${esc(l.descricao || c.nome)}${l.parcelas ? ` <i class="chip">${l.parcela}/${l.parcelas}</i>` : ''}</b><small>${partes}${vendaChip}</small>${dsub}${taxa ? `<small class="entrega">inclui entrega ${brl(l.taxa)}</small>` : l._soEntrega ? '<small class="entrega">Taxa de entrega</small>' : ''}</span>
+        <span class="cells">${catCell(c)}<span class="cell forma">${l.forma ? formaCurta(l.forma) : '—'}</span><span class="cell sit">${sitHtml(l)}</span></span>
         <b class="${e ? 'pos' : 'neg'}">${e ? '+' : '−'}${brl(total)}</b></button>`; };
     const sinal = n => (n > 0 ? '+' : n < 0 ? '−' : '') + brl(Math.abs(n));
     const pinta = () => {
@@ -561,13 +570,67 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
         <div class="k k-ent"><small>${ico('truck')} Taxas de entrega</small><b>${brl(ent.valor)}</b><i>${ent.n} entrega${ent.n === 1 ? '' : 's'}</i></div>
         ${ab.existe ? `<div class="k k-abast"><small>${ico('fuel')} Abastecimento</small><b>${brl(ab.valor)}</b><i class="${ent.valor >= ab.valor ? 'pos' : 'neg'}">${ab.valor > 0 ? `taxas cobrem ${Math.round(ent.valor / ab.valor * 100)}%` : 'sem gasto no período'}</i></div>` : ''}`;
       saldoBox.classList.toggle('com-abast', ab.existe);
+      const filtrado = !!(Lanc.busca || Lanc.soEntregas || Lanc.situacao || Lanc.tipo || Lanc.fCats.length || Lanc.fFormas.length), abTxt = R.aberto ? [R.aberto.e > 0 ? `+ ${brl(R.aberto.e)} a receber` : '', R.aberto.s > 0 ? `+ ${brl(R.aberto.s)} a pagar` : ''].filter(Boolean).join(' · ') : '';
+      foot.innerHTML = `<span class="tf-t"><b>${filtrado ? 'Total filtrado' : 'Total do período'}</b><i>${pl(R.n)}${abTxt ? ' · ' + abTxt : ''}</i></span>
+        ${so !== 'saida' ? `<span class="tf-i"><i>${esc(R.e.rotulo)}</i><b class="pos">${brl(R.e.valor)}</b></span>` : ''}${so !== 'entrada' ? `<span class="tf-i"><i>${esc(R.s.rotulo)}</i><b class="neg">${brl(R.s.valor)}</b></span>` : ''}
+        ${so === '' ? `<span class="tf-i tf-s"><i>${esc(R.titulo)}</i><b class="${R.valor < 0 ? 'neg' : 'pos'}">${sinal(R.valor)}</b></span>` : ''}`;
+      pintaHead();
       list.innerHTML = vis.length ? lancGrupos(vis).map(g => { const T = lancDiaTotais(g, Lanc.situacao); return `<div class="dia"><span>${diaCurto(g.data)}</span>${T ? `<b class="${T.saldo < 0 ? 'neg' : 'pos'}">${so === 'entrada' ? brl(T.entradas) : so === 'saida' ? brl(T.saidas) : sinal(T.saldo)}</b>` : '<b class="mut">em aberto</b>'}</div>` + (agrupa ? lancPedidos(g.itens) : g.itens).map(itemHtml).join(''); }).join('')
       : `<div class="empty">${Lanc.busca || Lanc.soEntregas ? 'Nada encontrado com esse filtro.' : soPend ? 'Nenhuma conta em aberto.' : 'Nenhum lançamento neste período.<br>Toque em + para registrar o primeiro.'}</div>`; };
     pinta();
-    $('#l-busca', v).oninput = ev => { Lanc.busca = ev.target.value; rows = lancFiltra(base, Lanc.busca, Lanc.soEntregas); pinta(); };
+    $('#l-busca', v).oninput = ev => { Lanc.busca = ev.target.value; rows = lancFiltra(base, Lanc.busca, Lanc.soEntregas, colF()); pinta(); };
     $('[data-entregas]', v).onclick = () => { Lanc.soEntregas = !Lanc.soEntregas; App.refresh(); };
     list.onclick = ev => { const b = ev.target.closest('.item'); if (b) Lanc.abrir(rows.find(r => r.id === b.dataset.id), base); };
-    v.append(h('<div class="thead"><span></span><span>Descrição</span><span>Categoria</span><span>Cliente / Fornecedor</span><span>Forma</span><span>Situação</span><span class="r">Valor</span></div>'), list);
+    head = h(`<div class="thead"><span></span><span>Descrição</span><button class="thf" data-col="cat">Categoria ${ico('chev')}<em></em></button><button class="thf" data-col="forma">Forma ${ico('chev')}<em></em></button><button class="thf" data-col="sit">Situação ${ico('chev')}<em></em></button><span class="r">Valor</span></div>`);
+    v.append(fbar, head, list, foot);
+    // ---- filtros no cabeçalho (desktop): painel interno, várias opções marcáveis, valem junto com a busca e os chips ----
+    const refiltra = () => { rows = lancFiltra(base, Lanc.busca, Lanc.soEntregas, colF()); pinta(); };
+    const nomeForma = k => k === '' ? 'Sem forma' : (FORMAS.find(f => f[0] === k) || [])[2] || k;
+    const opcoes = col => {
+      const outra = col === 'cat' ? { formas: Lanc.fFormas } : { cats: Lanc.fCats }, cont = new Map();
+      lancFiltra(base, Lanc.busca, Lanc.soEntregas, outra).forEach(r => { const k = col === 'cat' ? r.categoria_id : (r.forma || ''); cont.set(k, (cont.get(k) || 0) + 1); });
+      (col === 'cat' ? Lanc.fCats : Lanc.fFormas).forEach(k => { if (!cont.has(k)) cont.set(k, 0); });
+      return [...cont].map(([v, n]) => ({ v, n, label: col === 'cat' ? catOf(v).nome : nomeForma(v) })).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label, 'pt-BR'));
+    };
+    function pintaHead() {
+      if (!head) return;
+      $$('.thf', head).forEach(b => { const n = b.dataset.col === 'cat' ? Lanc.fCats.length : b.dataset.col === 'forma' ? Lanc.fFormas.length : (Lanc.situacao ? 1 : 0); b.classList.toggle('on', n > 0); $('em', b).textContent = n ? String(n) : ''; });
+      const chips = [...Lanc.fCats.map(k => `<button class="fchip" data-rm="cat" data-k="${esc(k)}">${esc(catOf(k).nome)} ${ico('x')}</button>`), ...Lanc.fFormas.map(k => `<button class="fchip" data-rm="forma" data-k="${esc(k)}">${esc(nomeForma(k))} ${ico('x')}</button>`)];
+      fbar.innerHTML = chips.length ? `<span>Filtros:</span>${chips.join('')}<button class="fclear" data-fbar-limpar>Limpar filtros</button>` : '';
+    }
+    fbar.onclick = ev => {
+      const rm = ev.target.closest('[data-rm]'), lp = ev.target.closest('[data-fbar-limpar]');
+      if (rm) { const a = rm.dataset.rm === 'cat' ? Lanc.fCats : Lanc.fFormas; a.splice(a.indexOf(rm.dataset.k), 1); refiltra(); }
+      else if (lp) { Lanc.fCats = []; Lanc.fFormas = []; refiltra(); }
+    };
+    let fpop = null;
+    const fechaPop = () => { if (fpop) { fpop.remove(); fpop = null; document.removeEventListener('mousedown', fora, true); document.removeEventListener('keydown', esc_, true); } };
+    const fora = ev => { if (fpop && !fpop.contains(ev.target) && !ev.target.closest('.thf')) fechaPop(); };
+    const esc_ = ev => { if (ev.key === 'Escape') fechaPop(); };
+    head.onclick = ev => {
+      const b = ev.target.closest('.thf'); if (!b) return;
+      const col = b.dataset.col, aberto = fpop && fpop.dataset.col === col; fechaPop(); if (aberto) return;
+      let corpo;
+      if (col === 'sit') {
+        const rs2 = rotSituacao(Lanc.tipo);
+        corpo = `<div class="fp-t"><b>Situação</b></div><div class="fp-l">${[['', 'Todas'], ['pendente', rs2.aberto], ['pago', rs2.chipPago]].map(([v, t]) => `<label><input type="radio" name="fp-sit" value="${v}" ${Lanc.situacao === v ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
+      } else {
+        const sel = col === 'cat' ? Lanc.fCats : Lanc.fFormas;
+        corpo = `<div class="fp-t"><b>${col === 'cat' ? 'Categoria' : 'Forma'}</b><button data-fpop-limpar>Limpar</button></div><div class="fp-l">${opcoes(col).map(o => `<label><input type="checkbox" value="${esc(o.v)}" ${sel.indexOf(o.v) > -1 ? 'checked' : ''}><span>${esc(o.label)}</span><em>${o.n}</em></label>`).join('') || '<small class="muted">Nada para filtrar.</small>'}</div>`;
+      }
+      fpop = h(`<div class="fpop" data-col="${col}" role="dialog" aria-label="Filtrar">${corpo}</div>`);
+      document.body.append(fpop);
+      const r0 = b.getBoundingClientRect(); fpop.style.top = (r0.bottom + 6) + 'px'; fpop.style.left = Math.max(8, Math.min(r0.left, innerWidth - fpop.offsetWidth - 8)) + 'px';
+      fpop.onchange = e2 => {
+        if (col === 'sit') { Lanc.situacao = e2.target.value; fechaPop(); App.refresh(); return; }
+        const a = col === 'cat' ? Lanc.fCats : Lanc.fFormas, k = e2.target.value;
+        if (e2.target.checked) { if (a.indexOf(k) < 0) a.push(k); } else if (a.indexOf(k) > -1) a.splice(a.indexOf(k), 1);
+        refiltra();
+      };
+      fpop.onclick = e2 => { if (e2.target.closest('[data-fpop-limpar]')) { if (col === 'cat') Lanc.fCats = []; else Lanc.fFormas = []; $$('input', fpop).forEach(i => i.checked = false); refiltra(); } };
+      document.addEventListener('mousedown', fora, true); document.addEventListener('keydown', esc_, true);
+    };
+    pintaHead();
   }
 });
 </script>
