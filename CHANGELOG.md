@@ -3,6 +3,12 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.17.1] - 2026-12-04
+
+### Lançamentos (desktop) — pílula também para a Situação
+- O filtro **Situação** do cabeçalho (e os chips Em aberto/Concluídas) agora gera a pílula removível acima da tabela, como Categoria e Forma. As pílulas dizem a coluna: "Situação: Em aberto", "Categoria: Produtos", "Forma: Pix". "Limpar filtros" limpa todas, inclusive a situação.
+- Testes: REG-042. Só o app (PWA) muda; servidor igual (`minServidor` 1.14.0).
+
 ## [1.17.0] - 2026-12-04
 
 ### Lançamentos no desktop — tabela refinada com filtros no cabeçalho

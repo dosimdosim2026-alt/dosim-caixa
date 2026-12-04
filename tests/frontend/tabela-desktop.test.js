@@ -42,3 +42,11 @@ describe('REG-041 — cabeçalho fixo, linha branca corrigida e total filtrado',
   test('situação em desktop = etiqueta + linha de apoio', () => assert.match(lanc, /class="stp \$\{t\.cls\}"/));
   test('no celular nada disso aparece', () => { assert.match(css, /\.dsub,\.vn,\.fbar,\.tfoot\{display:none\}/); });
 });
+
+describe('REG-042 — Situação também gera a pílula de filtro ativo', () => {
+  test('pílula de situação (removível) aparece junto com as de categoria e forma', () => { assert.match(lanc, /data-rm="sit"/); assert.match(lanc, /Situação: /); });
+  test('as pílulas dizem a coluna (Categoria: …, Forma: …)', () => { assert.match(lanc, /Categoria: \$\{esc\(catOf\(k\)\.nome\)\}/); assert.match(lanc, /Forma: \$\{esc\(nomeForma\(k\)\)\}/); });
+  test('remover a pílula de situação desliga o filtro; "Limpar filtros" limpa tudo, inclusive a situação', () => {
+    assert.match(lanc, /rm\.dataset\.rm === 'sit'[^}]*Lanc\.situacao = ''/); assert.match(lanc, /data-fbar-limpar[\s\S]{0,200}Lanc\.situacao = ''/);
+  });
+});

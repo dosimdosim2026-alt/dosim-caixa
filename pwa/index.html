@@ -795,7 +795,7 @@ const App = {
 <script>
 /** Versão desta TELA. Igual à do servidor (Version.gs) e à do package.json: um teste confere.
  *  minServidor = menor versão do servidor com a qual esta tela funciona (aumente quando a tela passar a exigir algo novo). */
-const APP_INFO = { versao: '1.17.0', data: '2026-12-04', minServidor: '1.14.0', desenvolvedor: 'DevDias Tech Solutions' };
+const APP_INFO = { versao: '1.17.1', data: '2026-12-04', minServidor: '1.14.0', desenvolvedor: 'DevDias Tech Solutions' };
 
 /** Compara versões "a.b.c": -1, 0 ou 1. Vazio/indefinido é mais antigo que qualquer versão. */
 function cmpVersao(a, b) {
@@ -1706,13 +1706,16 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
     function pintaHead() {
       if (!head) return;
       $$('.thf', head).forEach(b => { const n = b.dataset.col === 'cat' ? Lanc.fCats.length : b.dataset.col === 'forma' ? Lanc.fFormas.length : (Lanc.situacao ? 1 : 0); b.classList.toggle('on', n > 0); $('em', b).textContent = n ? String(n) : ''; });
-      const chips = [...Lanc.fCats.map(k => `<button class="fchip" data-rm="cat" data-k="${esc(k)}">${esc(catOf(k).nome)} ${ico('x')}</button>`), ...Lanc.fFormas.map(k => `<button class="fchip" data-rm="forma" data-k="${esc(k)}">${esc(nomeForma(k))} ${ico('x')}</button>`)];
+      const rs3 = rotSituacao(Lanc.tipo);
+      const chips = [...(Lanc.situacao ? [`<button class="fchip" data-rm="sit">Situação: ${esc(Lanc.situacao === 'pendente' ? rs3.aberto : rs3.chipPago)} ${ico('x')}</button>`] : []),
+        ...Lanc.fCats.map(k => `<button class="fchip" data-rm="cat" data-k="${esc(k)}">Categoria: ${esc(catOf(k).nome)} ${ico('x')}</button>`), ...Lanc.fFormas.map(k => `<button class="fchip" data-rm="forma" data-k="${esc(k)}">Forma: ${esc(nomeForma(k))} ${ico('x')}</button>`)];
       fbar.innerHTML = chips.length ? `<span>Filtros:</span>${chips.join('')}<button class="fclear" data-fbar-limpar>Limpar filtros</button>` : '';
     }
     fbar.onclick = ev => {
       const rm = ev.target.closest('[data-rm]'), lp = ev.target.closest('[data-fbar-limpar]');
-      if (rm) { const a = rm.dataset.rm === 'cat' ? Lanc.fCats : Lanc.fFormas; a.splice(a.indexOf(rm.dataset.k), 1); refiltra(); }
-      else if (lp) { Lanc.fCats = []; Lanc.fFormas = []; refiltra(); }
+      if (rm && rm.dataset.rm === 'sit') { Lanc.situacao = ''; App.refresh(); }
+      else if (rm) { const a = rm.dataset.rm === 'cat' ? Lanc.fCats : Lanc.fFormas; a.splice(a.indexOf(rm.dataset.k), 1); refiltra(); }
+      else if (lp) { const tinha = !!Lanc.situacao; Lanc.fCats = []; Lanc.fFormas = []; Lanc.situacao = ''; if (tinha) App.refresh(); else refiltra(); }
     };
     let fpop = null;
     const fechaPop = () => { if (fpop) { fpop.remove(); fpop = null; document.removeEventListener('mousedown', fora, true); document.removeEventListener('keydown', esc_, true); } };
