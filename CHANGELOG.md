@@ -3,6 +3,13 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.16.5] - 2026-12-04
+
+### Ajustes — botões do Backup
+- Rótulos curtos, no padrão de apps profissionais: **"Backup agora"** e **"Baixar .xlsx"**. Não quebram mais em várias linhas (antes o texto era cortado no celular e não cabia no desktop).
+- Os dois botões ficam do mesmo tamanho, lado a lado; só empilham em telas muito estreitas (< 360 px).
+- Testes: REG-039. Só o app (PWA) muda; servidor igual (`minServidor` 1.14.0).
+
 ## [1.16.4] - 2026-12-04
 
 ### Lançamentos — número grande só com o que já aconteceu

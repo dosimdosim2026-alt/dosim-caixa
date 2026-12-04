@@ -90,7 +90,7 @@ App.register({ id: 'config', label: 'Ajustes', icon: 'settings', order: 90, refr
         <div class="bk-lin"><span>Backup automático diário (madrugada)</span><div class="seg compact" data-bk-auto><button data-v="1" class="${st.auto ? 'on' : ''}">Ligado</button><button data-v="0" class="${st.auto ? '' : 'on'}">Desligado</button></div></div>
         <label>Guardar os últimos<select data-bk-dias>${[7, 14, 30, 60, 90].map(n => `<option value="${n}" ${st.dias === n ? 'selected' : ''}>${n} dias</option>`).join('')}</select></label>
         <small>Além disso, fica guardado o último backup de cada mês por 12 meses.</small>
-        <div class="bk-btns"><button class="btn primary" data-bk-agora>${ico('plus')} Fazer backup agora</button><button class="btn" data-bk-baixar>Baixar planilha (.xlsx)</button></div>
+        <div class="bk-btns"><button class="btn primary" data-bk-agora>${ico('plus')} Backup agora</button><button class="btn" data-bk-baixar>Baixar .xlsx</button></div>
         ${st.lista.length ? `<div class="bk-lista">${st.lista.slice(0, 5).map(b => `<a href="${esc(b.url)}" target="_blank" rel="noopener"><span>${esc(fmtDate(b.data))} às ${esc(b.hora)} · ${tipoRot(b.tipo)}</span><small>Abrir</small></a>`).join('')}</div>${st.pastaUrl ? `<a class="bk-pasta" href="${esc(st.pastaUrl)}" target="_blank" rel="noopener">Abrir a pasta de backups no Drive</a>` : ''}` : ''}
         <details class="bk-rest"><summary>Como restaurar</summary><ol>
           <li>Abra o backup desejado (botão <b>Abrir</b> acima) e confira se os dados estão como você espera.</li>
