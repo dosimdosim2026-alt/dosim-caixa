@@ -116,10 +116,12 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
 
     const rk = d.ranking || [], maxU = Math.max(1, ...rk.map(x => x.unidades));
     const vd = d.vendas || { vendido: 0, recebido: 0, aReceber: 0, pct: 0 };
-    const vendido = `<div class="card" style="margin-bottom:12px"><h3>Vendido × recebido</h3>${vd.vendido ? `
-      <div class="vr-bar" role="img" aria-label="${vd.pct}% recebido"><i class="r" style="width:${vd.pct}%"></i><i class="a" style="width:${100 - vd.pct}%"></i></div>
-      <div class="vr-leg"><span><small>Vendido</small><b>${brl(vd.vendido)}</b></span><span><small class="pos">● Recebido · ${String(vd.pct).replace('.', ',')}%</small><b>${brl(vd.recebido)}</b></span><span><small style="color:#b45309">● A receber</small><b>${brl(vd.aReceber)}</b></span></div>`
-      : `<div class="empty">Nenhuma venda neste ${{ dia: 'dia', mes: 'mês', ano: 'ano' }[p]}.</div>`}<small>Pela data da venda: inclui o que foi vendido no período, mesmo que o recebimento caia em outro mês.</small></div>`;
+    const pctTxt = String(vd.pct).replace('.', ',') + '%', pr = Math.min(100, Math.max(0, vd.pct));
+    const vendido = `<div class="card vr" style="margin-bottom:12px"><h3>Vendido × recebido</h3>${vd.vendido ? `
+      <div class="vr-bar" role="img" aria-label="${vd.pct}% recebido"><i class="r" style="width:${pr}%">${pr >= 14 ? `<em>${pctTxt}</em>` : ''}</i><i class="a" style="width:${100 - pr}%">${pr < 14 && pr < 86 ? `<em>${pctTxt}</em>` : ''}</i></div>
+      <div class="vr-leg"><span><small>Vendido</small><b>${brl(vd.vendido)}</b></span><span class="r"><small>Recebido</small><b>${brl(vd.recebido)}</b></span><span class="a"><small>A receber</small><b>${brl(vd.aReceber)}</b></span></div>`
+      : `<div class="empty">Nenhuma venda neste ${{ dia: 'dia', mes: 'mês', ano: 'ano' }[p]}.</div>`}
+      <div class="vr-foot"><button class="ib vr-i" data-vr-info aria-label="Como ler este cartão" aria-expanded="false">${ico('info')}</button><div class="vr-tip" role="tooltip">Pela data da venda: inclui tudo o que foi vendido no período, mesmo que o recebimento caia em outro mês. A porcentagem é a parte do vendido que já foi recebida.</div></div></div>`;
     const ranking = `<div class="card" style="margin-top:12px"><h3>Produtos mais vendidos</h3>${rk.length ? rk.map((x, i) =>
       `<div class="cat-row"><span class="nm">${i + 1}º ${esc(x.nome)}</span><span>${esc(qtdFmt(x.unidades))} un. · ${brl(x.valor)}</span></div><div class="bar" style="--c:var(--primary)"><i style="width:${x.unidades / maxU * 100}%"></i></div>`).join('')
       : `<div class="empty">Nenhuma venda de produto neste ${{ dia: 'dia', mes: 'mês', ano: 'ano' }[p]}.</div>`}<small>Pela data da venda.</small></div>`;
@@ -142,6 +144,12 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
     UI.countUp($('[data-saldo]', v), d.saldo);   // só o Saldo do mês anima
 
     const radar = $('#radar', v), todos = [...d.contasPagar.itens, ...d.contasReceber.itens];
+    const vrB = $('[data-vr-info]', v);   // ícone de informação: no desktop o mouse por cima mostra a legenda; no celular, toque abre/fecha
+    if (vrB) vrB.addEventListener('click', e => {
+      e.stopPropagation(); const f = vrB.closest('.vr-foot'), abre = !f.classList.contains('open');
+      f.classList.toggle('open', abre); vrB.setAttribute('aria-expanded', String(abre));
+      if (abre) document.addEventListener('click', function fecha() { f.classList.remove('open'); vrB.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', fecha); });
+    });
     radar.addEventListener('click', e => {
       const t = e.target.closest('[data-radar]'), b = e.target.closest('[data-baixa]'), ed = e.target.closest('[data-edit]'), all = e.target.closest('[data-all]');
       if (t) { Radar.tipo = t.dataset.radar; radar.innerHTML = radarHtml(d, hoje); }

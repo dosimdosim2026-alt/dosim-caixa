@@ -3,6 +3,22 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.16.4] - 2026-12-04
+
+### Lançamentos — número grande só com o que já aconteceu
+- **"Tudo" agora mostra o saldo REALIZADO:** o número grande é **Recebido − Pago** (só o que efetivamente entrou e saiu no período). Contas ainda em aberto **não entram mais** na soma, o que gerava confusão (ex.: R$ 650 a pagar contando como saída). Os cartões Recebido / Pago trazem logo abaixo o que falta: "+ R$ 259,00 a receber" / "+ R$ 650,00 a pagar". O filtro "Em aberto" segue mostrando A receber − A pagar.
+- **Subtotal de cada dia** na lista também conta só o realizado; dia que tem apenas contas em aberto mostra "em aberto" em vez de somar.
+- **Abastecimento:** o ícone da gota (que ficava cortado embaixo) virou uma **bomba de combustível**, inteira dentro do quadro.
+- Testes: `resumo-lancamentos.test.js` atualizado (REG-038) e `vendido-recebido.test.js` (REG-037). Só o app (PWA) muda; servidor igual (`minServidor` 1.14.0).
+
+## [1.16.3] - 2026-12-04
+
+### Painel — cartão "Vendido × recebido"
+- **Uma linha só:** Vendido | Recebido | A receber em três colunas, separadas por filete vertical degradê; os valores não quebram mais (acaba o "A receber" caindo para a linha de baixo).
+- **Percentual dentro da barra** (barra mais grossa, em formato de pílula); no desktop a barra e os valores são maiores.
+- **Legenda enxuta:** o texto longo virou o ícone ⓘ no canto inferior direito — no desktop aparece ao passar o mouse; no celular, ao tocar (toque fora fecha).
+- Testes: `tests/static/vendido-recebido.test.js` (REG-036). Só o app (PWA) muda; servidor igual (`minServidor` 1.14.0).
+
 ## [1.16.2] - 2026-12-04
 
 ### Correções na etiqueta e na linha dos cartões

@@ -27,7 +27,7 @@ describe('REG-024 — layout compacto: cabeçalho com lupa (ícone SVG) + perío
     assert.match(core, /Store\.mes\s*=\s*mes/);
   });
   test('Lançamentos: cartão de saldo em destaque e chips de filtro em linha única que rola', () => {
-    assert.match(lanc, /class="saldo-card"/); assert.match(lanc, /lancResumo\(/); assert.match(lanc, /Resultado do período/); assert.match(lanc, /class="hs"/);
+    assert.match(lanc, /class="saldo-card"/); assert.match(lanc, /lancResumo\(/); assert.match(lanc, /Saldo realizado/); assert.match(lanc, /class="hs"/);
     assert.match(css, /\.saldo-card\{[^}]*linear-gradient/); assert.match(css, /\.hs\{[^}]*overflow-x:auto/); assert.match(css, /\.hs[^{]*\{[^}]*flex-wrap:nowrap/);
     assert.ok(!/class="tabs" data-f="tipo"/.test(lanc), 'abas antigas saíram');
     assert.ok(!/class="busca"/.test(lanc), 'linha inteira de busca saiu');

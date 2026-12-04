@@ -12,10 +12,15 @@ const rows = [
 ];
 const ctx = o => JSON.stringify(Object.assign({ tipo: '', situacao: '', busca: '', soEntregas: false }, o));
 describe('REG-026 — resumo de Lançamentos: cada cartão diz exatamente o que soma', () => {
-  test('Tudo: Resultado do período = Entradas − Saídas', () => {
+  test('Tudo: o número grande é só o REALIZADO (Recebido − Pago); o que está em aberto não entra', () => {
     const r = J(`lancResumo(${JSON.stringify(rows)}, ${ctx({})})`);
-    assert.equal(r.titulo, 'Resultado do período'); assert.equal(r.formula, 'Entradas − Saídas');
-    assert.equal(r.e.rotulo, 'Entradas'); assert.equal(r.s.rotulo, 'Saídas'); assert.equal(r.valor, 152.5);
+    assert.equal(r.titulo, 'Saldo realizado'); assert.equal(r.formula, 'Recebido − Pago');
+    assert.equal(r.e.rotulo, 'Recebido'); assert.equal(r.s.rotulo, 'Pago'); assert.equal(r.e.valor, 112.5); assert.equal(r.s.valor, 40); assert.equal(r.valor, 72.5);
+  });
+  test('Tudo: o que ainda está em aberto vem separado (a receber / a pagar), fora do número grande', () => {
+    const r = J(`lancResumo(${JSON.stringify(rows)}, ${ctx({})})`);
+    assert.equal(r.aberto.e, 80); assert.equal(r.aberto.s, 0);
+    assert.equal(J(`lancResumo(${JSON.stringify(rows)}, ${ctx({ tipo: 'entrada' })})`).valor, 112.5);
   });
   test('Em aberto: Saldo em aberto = A receber − A pagar', () => {
     const r = J(`lancResumo(${JSON.stringify(rows)}, ${ctx({ situacao: 'pendente' })})`);
@@ -26,8 +31,8 @@ describe('REG-026 — resumo de Lançamentos: cada cartão diz exatamente o que 
     assert.equal(r.titulo, 'Saldo realizado'); assert.equal(r.formula, 'Recebido − Pago'); assert.equal(r.e.rotulo, 'Recebido'); assert.equal(r.s.rotulo, 'Pago');
   });
   test('quantidade conta vendas (um pedido com 2 produtos = 1), não linhas', () => {
-    const r = J(`lancResumo(${JSON.stringify(rows)}, ${ctx({})})`);
-    assert.equal(r.e.n, 2); assert.equal(r.s.n, 1); assert.equal(r.n, 3);
+    const r = J(`lancResumo(${JSON.stringify(rows.filter(x => x.status === 'pendente'))}, ${ctx({ situacao: 'pendente' })})`);
+    assert.equal(r.e.n, 1); assert.equal(r.s.n, 0); assert.equal(r.n, 1);
   });
   test('busca e Entregas trocam o título para o que realmente é', () => {
     assert.equal(J(`lancResumo(${JSON.stringify(rows)}, ${ctx({ busca: 'x' })})`).titulo, 'Total filtrado');
@@ -35,7 +40,7 @@ describe('REG-026 — resumo de Lançamentos: cada cartão diz exatamente o que 
   });
   test('só Saídas: o valor grande é o total de saídas', () => {
     const r = J(`lancResumo(${JSON.stringify(rows)}, ${ctx({ tipo: 'saida' })})`);
-    assert.equal(r.valor, 40); assert.equal(r.formula, 'Saídas');
+    assert.equal(r.valor, 40); assert.equal(r.formula, 'Pago');
   });
   test('Entregas do período: quantidade e valor acumulado das taxas', () => {
     const e = J(`lancEntregas(${JSON.stringify(rows.concat([{ id: '5', tipo: 'entrada', valor: 10, taxa: 7.5, status: 'pago' }]))})`);
@@ -55,4 +60,17 @@ describe('REG-029 — Entregas × Abastecimento no período', () => {
     assert.deepEqual(J(`lancAbastecimento(${JSON.stringify(linhas)}, ${JSON.stringify([{ id: 'c1', nome: 'ABASTECIMENTO', tipo: 'saida' }])})`), { existe: true, valor: 250.5 });
   });
   test('sem a categoria, não mostra a comparação', () => assert.deepEqual(J(`lancAbastecimento(${JSON.stringify(linhas)}, ${JSON.stringify([{ id: 'c2', nome: 'Insumos' }])})`), { existe: false, valor: 0 }));
+});
+
+describe('REG-038 — subtotal por dia também só com o realizado (em "Tudo")', () => {
+  const g = itens => ({ data: '2026-12-01', itens, totais: null });
+  test('Tudo: soma só recebido/pago do dia; dia só com contas em aberto devolve null', () => {
+    const itens = [{ tipo: 'entrada', valor: 100, status: 'pago' }, { tipo: 'saida', valor: 40, status: 'pago' }, { tipo: 'saida', valor: 650, status: 'pendente' }];
+    assert.equal(J(`lancDiaTotais(${JSON.stringify(g(itens))}, '')`).saldo, 60);
+    assert.equal(J(`lancDiaTotais(${JSON.stringify(g([itens[2]]))}, '')`), null);
+  });
+  test('com filtro de situação ativo, mantém o subtotal de tudo o que está listado', () => {
+    const itens = [{ tipo: 'saida', valor: 650, status: 'pendente' }];
+    assert.equal(J(`lancDiaTotais(Object.assign(${JSON.stringify(g(itens))}, { totais: lancTotais(${JSON.stringify(itens)}) }), 'pendente')`).saidas, 650);
+  });
 });
