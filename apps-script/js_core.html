@@ -319,14 +319,14 @@ function topo({ titulo, busca, idBusca, placeholder, periodo, acao, nav }) {
 const Splash = {
   KEY: 'cx-brand', t0: Date.now(), MIN: 900,
   marca() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
-  lembrar(c) { try { localStorage.setItem(this.KEY, JSON.stringify({ empresa: c.empresa || '', slogan: c.slogan || '', logo: c.logo || '', primary: c.primary || '' })); } catch (e) { /* sem armazenamento: abre sem a marca */ } },
+  lembrar(c) { try { localStorage.setItem(this.KEY, JSON.stringify({ empresa: c.empresa || '', slogan: c.slogan || '', logo: c.logo || '', primary: c.primary || '', dark: document.documentElement.dataset.theme === 'dark' })); } catch (e) { /* sem armazenamento: abre sem a marca */ } },
   html(m) {
     const cor = /^#[0-9a-f]{3,8}$/i.test(m.primary || '') ? m.primary : '#4F46E5', emp = String(m.empresa || '').trim();
     const logo = m.logo ? `<img src="${esc(m.logo)}" alt="">` : esc(emp.slice(0, 1).toUpperCase());
     const [a, ...r] = emp.split(' ');
-    return `<div class="splash" id="splash" style="--sp:${cor}" aria-hidden="true">${emp ? `<div class="sp-logo">${logo}</div>
+    return `<div class="splash" id="splash" style="--sp:${cor}"${m.dark ? ' data-t="dark"' : ''} aria-hidden="true">${emp ? `<div class="sp-logo">${logo}</div>
       <div class="sp-name"><b>${esc(a)}</b>${r.length ? ' ' + esc(r.join(' ')) : ''}</div>${m.slogan ? `<div class="sp-tag">${esc(m.slogan)}</div>` : ''}` : ''}
-      <div class="sp-bar"><i></i></div><div class="sp-by">by DevDias Tech Solutions</div></div>`;
+      <div class="sp-bar"><i></i></div><div class="sp-by">${Marca.svg('hcom')}</div></div>`;
   },
   show() { document.body.append(h(this.html(this.marca()))); setTimeout(() => this.hide(), 6000); },   // 6 s: nunca fica presa
   hide() {
@@ -373,8 +373,8 @@ const App = {
     }).join('');
     $('#app').innerHTML = `
       <aside class="side"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div>
-        <div class="grow-nav">${items}</div><button class="nav" data-info>${ico('info')}<span>Sobre o app</span></button><button class="btn primary" data-new>${ico('plus')} Novo lançamento</button></aside>
-      <header class="top"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div></header>
+        <div class="grow-nav">${items}</div><button class="nav" data-info>${ico('info')}<span>Sobre o app</span></button><button class="btn primary" data-new>${ico('plus')} Novo lançamento</button><div class="fp-by">${Marca.svg('hsem')}</div></aside>
+      <header class="top"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div><span class="fp-sym">${Marca.svg('sim')}</span></header>
       <main id="view"></main><nav class="tabbar">${tabs}</nav>
       <button class="fab" data-new aria-label="Novo lançamento">${ico('plus')}</button>`;
     $('#app').onclick = e => {

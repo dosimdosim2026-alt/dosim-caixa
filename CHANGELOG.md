@@ -3,6 +3,16 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.18.0] - 2026-12-08
+
+### Plataforma base — assinatura "FluxPlus by DevDias" (1ª atualização)
+- Nova marca da plataforma no app, em SVG embutido do kit v2 (módulo `js_marca.html`, gerado por `scripts/gerar-marca.js`). **Padrão obrigatório**; remover/personalizar a assinatura é serviço sob medida, à parte.
+- **Desktop:** logo horizontal (sem assinatura) no rodapé da barra lateral, abaixo de "Novo lançamento". **Celular:** símbolo no canto direito do cabeçalho.
+- **Abertura (splash):** logo com assinatura "by DevDias Tech Solutions" no rodapé; fundo neutro (claro/escuro conforme o tema) no lugar do bege. **Tela do PIN:** versão branca ou preta, escolhida pelo contraste (≥ 3:1, WCAG 1.4.11) com a cor da empresa e o fim do degradê. **Sobre o aplicativo:** logo com assinatura no topo.
+- As cores do logo nunca são alteradas: só a versão (claro/escuro, mono branco/preto). Sem filtro, sombra ou transparência.
+- PWA: ícones, favicon e manifesto do kit (nome FluxPlus, cor #161B31); tela offline e modelo da página sem "DoSim".
+- Testes: REG-043. Só o app (PWA) muda; servidor igual (`minServidor` 1.14.0).
+
 ## [1.17.1] - 2026-12-04
 
 ### Lançamentos (desktop) — pílula também para a Situação

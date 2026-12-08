@@ -19,8 +19,8 @@ describe('Tela de abertura (splash) e nome "DoSim Gestão"', () => {
     assert.match(css, /\.splash\{position:fixed;inset:0/); assert.match(css, /@keyframes spbar/); assert.match(css, /prefers-reduced-motion/);
   });
   test('Ajustes tem o campo de slogan, que alimenta a splash', () => { assert.match(config, /id="s-slg"/); assert.match(config, /'s-slg': 'slogan'/); });
-  test('PWA e manifesto se chamam "DoSim Gestão"', () => {
-    assert.equal(JSON.parse(lê('pwa/manifest.webmanifest')).name, 'DoSim Gestão');
-    assert.match(lê('scripts/pwa-template.html'), /<title>DoSim Gestão<\/title>/);
+  test('PWA e manifesto se chamam "FluxPlus" (nome da plataforma; a empresa personaliza dentro do app)', () => {
+    assert.equal(JSON.parse(lê('pwa/manifest.webmanifest')).name, 'FluxPlus');
+    assert.match(lê('scripts/pwa-template.html'), /<title>FluxPlus<\/title>/);
   });
 });

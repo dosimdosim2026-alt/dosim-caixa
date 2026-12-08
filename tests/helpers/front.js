@@ -30,6 +30,7 @@ function ghost() {
 }
 
 function loadFront(files = ['js_core.html'], opts = {}) {
+  if (files.includes('js_core.html') && !files.includes('js_marca.html')) files = ['js_marca.html', ...files];   // Splash usa Marca ao carregar
   const listeners = {}, sent = [], apiCalls = [];
   const handler = opts.api || (() => ({}));
 

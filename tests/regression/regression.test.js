@@ -252,3 +252,15 @@ describe('REG-023 — celular: arrastar a tela espremia o cabeçalho/barra infer
     assert.match(css, /layout-celular[\s\S]*html,body\{[^}]*overflow:hidden/); assert.match(css, /main#view\{[^}]*overflow-y:auto/);
   });
 });
+
+describe('REG-043 — assinatura "FluxPlus by DevDias" obrigatória na interface (1ª atualização da plataforma base)', () => {
+  const f = loadFront(['js_marca.html', 'js_core.html', 'js_sobre.html']);
+  test('a cor do logo da plataforma nunca é recolorida: o cliente só muda a versão (mono por contraste)', () => {
+    const t = f.eval("Marca.tomPin('#FFD54F')"); assert.equal(t, 'preto');
+    assert.ok(f.eval("Marca.contraste('#000000', '#FFD54F')") >= 4.5);
+    assert.ok(!/fill="#/.test(f.eval("Marca.svg('hcom')")), 'o SVG usa classes, não cor fixa');
+  });
+  test('a assinatura aparece na splash e em "Sobre", e não depende de texto solto', () => {
+    assert.match(f.eval("Splash.html({})"), /fp-s/); assert.match(f.eval("sobreHtml(APP_INFO, null, 'x', false)"), /fp-sobre/);
+  });
+});
