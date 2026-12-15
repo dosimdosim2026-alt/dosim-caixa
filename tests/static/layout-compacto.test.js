@@ -7,7 +7,7 @@ const css = lê('css.html'), core = lê('js_core.html'), lanc = lê('js_lancamen
 
 describe('REG-024 — layout compacto: cabeçalho com lupa (ícone SVG) + período, saldo em destaque, chips numa linha', () => {
   test('a lupa é um ícone SVG do próprio app, nunca emoji', () => {
-    assert.match(core, /\bsearch:\s*'<circle/); assert.match(core, /\bchev:\s*'<polyline/);
+    assert.match(core, /\bsearch:\s*'<path/); assert.match(core, /\bchev:\s*'<path/);   // conjunto Tabler: tudo SVG do app
     for (const s of [core, lanc, dash, cat, con]) assert.ok(!/🔍|🔎/.test(s), 'emoji de lupa');
   });
   test('topo() monta título + busca + período e é usado nas telas', () => {

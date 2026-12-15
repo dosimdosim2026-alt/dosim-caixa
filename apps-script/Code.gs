@@ -61,6 +61,7 @@ function routes_() {
     catalogoRoutes_(),
     contatosRoutes_(),
     lancamentosRoutes_(),
+    extratoRoutes_(),
     dashboardRoutes_(),
     settingsRoutes_(),
     backupRoutes_()

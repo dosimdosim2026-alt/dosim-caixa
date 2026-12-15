@@ -4,6 +4,8 @@ const $ = (s, e) => (e || document).querySelector(s), $$ = (s, e) => [...(e || d
 const h = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brl = n => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+/** Valor em HTML com os centavos mais leves (<i>): só para números grandes de destaque. */
+const brlM = n => { const s = brl(n), i = s.lastIndexOf(','); return i < 0 ? esc(s) : esc(s.slice(0, i)) + '<i>' + esc(s.slice(i)) + '</i>'; };
 const pad = n => String(n).padStart(2, '0');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const fmtDate = d => String(d).split('-').reverse().slice(0, 2).join('/');
@@ -101,29 +103,39 @@ const parseMoney = v => { const d = String(v).replace(/\D/g, ''); return d ? Num
 document.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-money]')) e.target.value = maskMoney(e.target.value); });
 document.addEventListener('focusin', e => { const t = e.target; if (t.matches && t.matches('[data-money]')) setTimeout(() => t.setSelectionRange(t.value.length, t.value.length), 0); });
 
-const ICONS = {
-  home:'<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
-  list:'<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
-  tag:'<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
-  settings:'<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
-  plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
-  up:'<line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/>',
-  down:'<line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/>',
-  clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
-  box:'<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
-  grid:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
-  info:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
-  dots:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
-  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-  x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
-  search:'<circle cx="11" cy="11" r="7.5"/><line x1="21" y1="21" x2="16.2" y2="16.2"/>',
-  truck:'<rect x="1" y="6" width="14" height="10" rx="1"/><path d="M15 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
-  drop:'<path d="M12 2.7 5.6 9.1a9 9 0 1 0 12.8 0z"/>',
-  fuel:'<path d="M3 22V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v17"/><path d="M2 22h13"/><path d="M5.5 8h6"/><path d="M14 11h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
-  chev:'<polyline points="6 9 12 15 18 9"/>',
-  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>'
+const ICONS = {  // Tabler Icons (outline, MIT) — um único estilo de traço em todo o app
+  home:'<path d="M5 4h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1" /> <path d="M5 16h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1" /> <path d="M15 12h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1" /> <path d="M15 4h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1" />',
+  list:'<path d="M13 5h8" /> <path d="M13 9h5" /> <path d="M13 15h8" /> <path d="M13 19h5" /> <path d="M3 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /> <path d="M3 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" />',
+  tag:'<path d="M6.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /> <path d="M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3" />',
+  settings:'<path d="M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /> <path d="M4 6l8 0" /> <path d="M16 6l4 0" /> <path d="M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /> <path d="M4 12l2 0" /> <path d="M10 12l10 0" /> <path d="M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /> <path d="M4 18l11 0" /> <path d="M19 18l1 0" />',
+  back:'<path d="M5 12l14 0" /> <path d="M5 12l6 6" /> <path d="M5 12l6 -6" />',
+  checks:'<path d="M7 12l5 5l10 -10" /> <path d="M2 12l5 5m5 -5l5 -5" />',
+  plus:'<path d="M12 5l0 14" /> <path d="M5 12l14 0" />',
+  up:'<path d="M17 7l-10 10" /> <path d="M8 7l9 0l0 9" />',
+  down:'<path d="M17 7l-10 10" /> <path d="M16 17l-9 0l0 -9" />',
+  clock:'<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" /> <path d="M12 7v5l3 3" />',
+  box:'<path d="M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5" /> <path d="M12 12l8 -4.5" /> <path d="M12 12l0 9" /> <path d="M12 12l-8 -4.5" /> <path d="M16 5.25l-8 4.5" />',
+  grid:'<path d="M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /> <path d="M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /> <path d="M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /> <path d="M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" />',
+  info:'<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" /> <path d="M12 9h.01" /> <path d="M11 12h1v4h1" />',
+  dots:'<path d="M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /> <path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /> <path d="M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />',
+  users:'<path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" /> <path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2" /> <path d="M16 3.13a4 4 0 0 1 0 7.75" /> <path d="M21 21v-2a4 4 0 0 0 -3 -3.85" />',
+  x:'<path d="M18 6l-12 12" /> <path d="M6 6l12 12" />',
+  search:'<path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /> <path d="M21 21l-6 -6" />',
+  truck:'<path d="M5 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /> <path d="M15 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /> <path d="M5 17h-2v-11a1 1 0 0 1 1 -1h9v12m-4 0h6m4 0h2v-6h-8m0 -5h5l3 5" />',
+  drop:'<path d="M7.502 19.423c2.602 2.105 6.395 2.105 8.996 0c2.602 -2.105 3.262 -5.708 1.566 -8.546l-4.89 -7.26c-.42 -.625 -1.287 -.803 -1.936 -.397a1.376 1.376 0 0 0 -.41 .397l-4.893 7.26c-1.695 2.838 -1.035 6.441 1.567 8.546" />',
+  fuel:'<path d="M14 11h1a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0v-7l-3 -3" /> <path d="M4 20v-14a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v14" /> <path d="M3 20l12 0" /> <path d="M18 7v1a1 1 0 0 0 1 1h1" /> <path d="M4 11l10 0" />',
+  chev:'<path d="M6 9l6 6l6 -6" />',
+  cal:'<path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12" /> <path d="M16 3v4" /> <path d="M8 3v4" /> <path d="M4 11h16" />',
+  chart:'<path d="M4 19l16 0" /> <path d="M4 15l4 -6l4 2l4 -5l4 4" />',
+  sun:'<path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" /> <path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7" />',
+  moon:'<path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008" />',
+  edit:'<path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" /> <path d="M13.5 6.5l4 4" />',
+  receipt:'<path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2m4 -14h6m-6 4h6m-2 4h2" />',
+  copy:'<path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666" /> <path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" />',
+  print:'<path d="M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2" /> <path d="M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4" /> <path d="M7 15a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2l0 -4" />',
+  wa:'<path d="M3 21l1.65 -3.8a9 9 0 1 1 3.4 2.9l-5.05 .9" /> <path d="M9 10a.5 .5 0 0 0 1 0v-1a.5 .5 0 0 0 -1 0v1a5 5 0 0 0 5 5h1a.5 .5 0 0 0 0 -1h-1a.5 .5 0 0 0 0 1" />'
 };
-const ico = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
+const ico = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
 
 /* ===== API e estado ===== */
 const API = {
@@ -254,10 +266,10 @@ const UI = {
 UI.countUp = function (el, valor, fmt) {
   fmt = fmt || brl;
   const reduz = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!el || reduz || typeof requestAnimationFrame !== 'function' || !isFinite(valor) || valor === 0) { if (el) el.textContent = fmt(valor); return; }
+  if (!el || reduz || typeof requestAnimationFrame !== 'function' || !isFinite(valor) || valor === 0) { if (el) el.innerHTML = fmt(valor); return; }
   const t0 = performance.now(), dur = 800;
   const passo = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-    if (!el.isConnected) return; el.textContent = k < 1 ? fmt(Math.round(valor * e * 100) / 100) : fmt(valor); if (k < 1) requestAnimationFrame(passo); };
+    if (!el.isConnected) return; el.innerHTML = k < 1 ? fmt(Math.round(valor * e * 100) / 100) : fmt(valor); if (k < 1) requestAnimationFrame(passo); };
   requestAnimationFrame(passo);
 };
 
@@ -298,9 +310,9 @@ function periodoCurto(ref) {
   const nm = MESES[+mm.slice(5, 7) - 1]; return nm[0].toUpperCase() + nm.slice(1) + ' ' + mm.slice(0, 4);
 }
 /** Cabeçalho compacto (uma linha): título + lupa (busca sempre à mão) + período. No desktop o campo de busca fica sempre aberto. */
-function topo({ titulo, busca, idBusca, placeholder, periodo, acao, nav }) {
+function topo({ titulo, sub, busca, idBusca, placeholder, periodo, acao, nav }) {
   const tem = typeof busca === 'string';
-  const el = h(`<div class="head2"><h1>${esc(titulo)}</h1><div class="h2-act">
+  const el = h(`<div class="head2">${sub ? `<div class="ttl"><h1>${esc(titulo)}</h1><small class="h-sub">${esc(sub)}</small></div>` : `<h1>${esc(titulo)}</h1>`}<div class="h2-act">
     ${tem ? `<button class="ib lupa" aria-label="Buscar" aria-expanded="${busca ? 'true' : 'false'}">${ico('search')}</button>` : ''}
     ${periodo ? (nav ? `<span class="pill navp"><button data-shift="-1" aria-label="Período anterior">‹</button><button class="mid" data-per aria-label="Escolher período">${esc(periodo)}${ico('chev')}</button><button data-shift="1" aria-label="Próximo período">›</button></span>`
       : `<button class="pill" data-per aria-label="Escolher período">${esc(periodo)}${ico('chev')}</button>`) : ''}${acao || ''}</div>
@@ -326,7 +338,7 @@ const Splash = {
     const [a, ...r] = emp.split(' ');
     return `<div class="splash" id="splash" style="--sp:${cor}"${m.dark ? ' data-t="dark"' : ''} aria-hidden="true">${emp ? `<div class="sp-logo">${logo}</div>
       <div class="sp-name"><b>${esc(a)}</b>${r.length ? ' ' + esc(r.join(' ')) : ''}</div>${m.slogan ? `<div class="sp-tag">${esc(m.slogan)}</div>` : ''}` : ''}
-      <div class="sp-bar"><i></i></div><div class="sp-by">${Marca.svg('hcom')}</div></div>`;
+      <div class="sp-bar"><i></i></div><div class="sp-by">by DevDias Tech Solutions</div></div>`;
   },
   show() { document.body.append(h(this.html(this.marca()))); setTimeout(() => this.hide(), 6000); },   // 6 s: nunca fica presa
   hide() {
@@ -346,8 +358,16 @@ const Theme = {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     $$('.logo').forEach(l => l.innerHTML = c.logo ? `<img src="${esc(c.logo)}" alt="">` : esc((c.empresa || '?')[0].toUpperCase()));
     $$('.brand-name').forEach(n => n.textContent = c.empresa);
+    $$('.brand-sub').forEach(n => n.textContent = c.slogan || 'Gestão financeira');
     document.title = c.empresa;
     Theme.setBarColor(c.primary);
+  },
+  /** Botão de tema da barra lateral: alterna claro/escuro, aplica na hora e grava nos Ajustes (volta atrás se não conseguir gravar). */
+  async alternar() {
+    const antes = Store.config.tema, escuro = document.documentElement.dataset.theme === 'dark', novo = escuro ? 'light' : 'dark';
+    Store.config.tema = novo; Theme.apply(Store.config);
+    try { Store.config = await API.call('settings.save', Object.assign({}, Store.config, { tema: novo })); Theme.apply(Store.config); Splash.lembrar(Store.config); }
+    catch (e) { Store.config.tema = antes; Theme.apply(Store.config); UI.toast('Não foi possível salvar o tema.', true); }
   },
   /** PWA instalada: a barra de status do Android acompanha a cor da marca definida em Ajustes. */
   setBarColor(color) {
@@ -357,14 +377,37 @@ const Theme = {
 };
 
 /* ===== App: registro de módulos + navegação ===== */
+/** Atalhos de teclado (desktop). Para criar um novo, basta acrescentar uma linha: ele já aparece em Sobre › Atalhos de teclado. */
+const ATALHOS = [
+  { tecla: 'n', rotulo: 'N', texto: 'Novo lançamento', acao: () => Lanc.form() }
+];
+
 const App = {
   mods: [],
   groups: { cadastros: { label: 'Cadastros', icon: 'grid' } }, // no celular, módulos do mesmo grupo dividem uma aba
   /** register({ id, label, icon, order, group?, render(containerEl) }) */
   register(m) { this.mods.push(m); this.mods.sort((a, b) => (a.order || 50) - (b.order || 50)); },
+  /** Seção do menu lateral: módulo com `sec` usa ela; com `group` usa o nome do grupo; sem nada é Operação. */
+  secao(m) {
+    const SEC = { operacao: 'Operação', cadastros: 'Cadastros', sistema: 'Sistema' };
+    if (m.sec) return { k: m.sec, t: SEC[m.sec] || m.sec };
+    if (m.group) return { k: m.group, t: (this.groups[m.group] || {}).label || m.group };
+    return { k: 'operacao', t: SEC.operacao };
+  },
+  /** Tecla de atalho: ignora quando se digita num campo, com janela aberta ou com Ctrl/Alt/⌘ (não rouba os atalhos do navegador). */
+  atalho(e) {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const t = e.target, tag = t && t.tagName ? t.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+    if (document.querySelector('.ov')) return;
+    const a = ATALHOS.find(x => x.tecla === String(e.key).toLowerCase());
+    if (a) { e.preventDefault(); a.acao(); }
+  },
   shell() {
     const btn = m => `<button class="nav" data-id="${m.id}">${ico(m.icon)}<span>${esc(m.label)}</span></button>`;
-    const items = this.mods.map(btn).join(''), seen = {};
+    let ult = '', items = '';
+    this.mods.forEach(m => { const s = this.secao(m); if (s.k !== ult) { items += `<div class="grp-t">${esc(s.t)}</div>`; ult = s.k; } items += btn(m); });
+    const seen = {};
     const tabs = this.mods.map(m => {
       if (!m.group) return btn(m);
       if (seen[m.group]) return ''; seen[m.group] = 1;
@@ -372,16 +415,21 @@ const App = {
       return `<button class="nav" data-id="${m.id}" data-group="${m.group}">${ico(g.icon)}<span>${esc(g.label)}</span></button>`;
     }).join('');
     $('#app').innerHTML = `
-      <aside class="side"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div>
-        <div class="grow-nav">${items}</div><button class="nav" data-info>${ico('info')}<span>Sobre o app</span></button><button class="btn primary" data-new>${ico('plus')} Novo lançamento</button><div class="fp-by">${Marca.svg('hsem')}</div></aside>
-      <header class="top"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div><span class="fp-sym">${Marca.svg('sim')}</span></header>
+      <aside class="side"><div class="brand"><div class="ring"><div class="logo"></div></div><span class="brand-name"></span><small class="brand-sub"></small></div>
+        <button class="btn primary side-new" data-new>${ico('plus')}<span>Novo lançamento</span></button>
+        <nav class="grow-nav">${items}</nav>
+        <div class="side-foot"><button class="nav" data-info>${ico('info')}<span>Sobre o app</span></button>
+          <div class="side-bot"><span></span><button class="ib theme-btn" data-tema aria-label="Alternar entre tema claro e escuro" title="Alternar tema">${ico('sun')}${ico('moon')}</button></div></div></aside>
+      <header class="top"><div class="brand"><div class="logo"></div><span class="brand-name"></span></div></header>
       <main id="view"></main><nav class="tabbar">${tabs}</nav>
       <button class="fab" data-new aria-label="Novo lançamento">${ico('plus')}</button>`;
+    if (!this._kb && typeof document.addEventListener === 'function') { this._kb = true; document.addEventListener('keydown', e => this.atalho(e)); }
     $('#app').onclick = e => {
       if (e.target.closest('[data-info]')) { Sobre.abrir(); return; }
+      if (e.target.closest('[data-tema]')) { Theme.alternar(); return; }
       const n = e.target.closest('.nav'), g = e.target.closest('[data-go]');
       if (n) this.go(n.dataset.id); if (g) this.go(g.dataset.go);
-      if (e.target.closest('[data-new]')) Lanc.form();
+      const nv = e.target.closest('[data-new]'); if (nv) Lanc.form(nv.dataset.new ? { tipo: nv.dataset.new } : undefined);   // data-new="entrada|saida": já abre no tipo pedido
     };
   },
   /** Módulo com alterações pendentes define App.leaveGuard (async, true = pode sair). */

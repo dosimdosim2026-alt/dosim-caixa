@@ -3,4 +3,4 @@
  * da tela (js_sobre.html): um teste confere. A tela consulta este valor para avisar se algo ficou para trás.
  */
 const APP_VERSAO_ = '1.18.0';
-const APP_DATA_ = '2026-12-08';
+const APP_DATA_ = '2026-12-14';

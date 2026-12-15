@@ -30,8 +30,7 @@ const Auth = {
         <label class="chk"><input type="checkbox" id="lk-keep" checked> Manter neste aparelho</label>
         <p class="lock-err" id="lk-err" role="alert" hidden></p>
         <button class="btn primary" id="lk-go">Entrar</button>
-        <p class="muted" style="font-size:12px">v${esc(APP_INFO.versao)} · ${esc(APP_INFO.desenvolvedor)}</p></div>
-        <div class="fp-lock">${Marca.svg('hsem', Marca.tomPin(brand.primary))}</div></div>`);
+        <p class="muted" style="font-size:12px">v${esc(APP_INFO.versao)} · ${esc(APP_INFO.desenvolvedor)}</p></div></div>`);
       document.body.append(box);
       const pinEl = $('#lk-pin', box), err = $('#lk-err', box), go = $('#lk-go', box);
       const enter = async () => {

@@ -66,6 +66,7 @@ class Sheet {
 class Spreadsheet {
   constructor(env) { this.env = env; this.sheets = {}; }
   getSheetByName(n) { return this.sheets[n] || null; }
+  getId() { return 'PLANILHA-TESTE'; }
   insertSheet(n) { return (this.sheets[n] = new Sheet(n, this.env)); }
   getSpreadsheetTimeZone() { return 'America/Sao_Paulo'; }
 }
@@ -87,9 +88,14 @@ function loadBackend(options = {}) {
 
   const out = { setTitle(t) { html.calls.push(['title', t]); return out; }, addMetaTag(n, c) { html.calls.push(['meta', n, c]); return out; },
                 setXFrameOptionsMode(m) { html.calls.push(['xframe', m]); return out; } };
+  const ui = { menus: [], alertas: [],                         // simula o menu e os avisos da planilha
+    createMenu(nome) { const mn = { nome, itens: [] }; mn.addItem = (t, fn) => { mn.itens.push([t, fn]); return mn; }; mn.addSeparator = () => mn; mn.addToUi = () => { ui.menus.push(mn); }; return mn; },
+    ButtonSet: { OK_CANCEL: 'OK_CANCEL' }, Button: { OK: 'OK', CANCEL: 'CANCEL' }, respostas: [],   // respostas: fila de { botao, texto } para ui.prompt
+    prompt(t, m) { const x = ui.respostas.shift() || { botao: 'CANCEL', texto: '' }; ui.prompts = (ui.prompts || []).concat([[t, m]]); return { getSelectedButton: () => x.botao, getResponseText: () => x.texto }; },
+    alert(t, m) { ui.alertas.push([t, m]); } };
   const globals = {
     console,
-    SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: () => ss },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: () => ss, getUi: () => ui },
     LockService: { getScriptLock: () => ({ waitLock() { locks.held++; locks.total++; }, releaseLock() { locks.held--; } }) },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; } }) },
@@ -116,7 +122,7 @@ function loadBackend(options = {}) {
 
   const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const b = {
-    ctx, ss, props, locks, html, clock, files,
+    ctx, ss, props, locks, html, clock, files, ui,
     run: code => clone(vm.runInContext(code, ctx)),
     call: (route, payload, pin) => clone(ctx.api(route, payload || {}, pin)),
     sheet: name => ss.getSheetByName(name),

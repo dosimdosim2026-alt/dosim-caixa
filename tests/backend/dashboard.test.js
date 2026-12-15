@@ -46,3 +46,26 @@ describe('Painel — indicadores', () => {
     assert.equal(p.length, 1); assert.deepEqual([p[0].aReceber, p[0].aPagar], [140, 30]);
   });
 });
+
+describe('Painel — período anterior (variação)', () => {
+  test('mês: devolve entradas, saídas e saldo do mês anterior, só realizados', () => {
+    const b = loadBackend();
+    b.lanc({ data: '2026-10-05', valor: 200 }); b.lanc({ data: '2026-10-06', tipo: 'saida', valor: 50 });
+    b.lanc({ data: '2026-10-07', valor: 999, status: 'pendente' });
+    const a = b.call('dashboard.summary', { mes: '2026-11' }).anterior;
+    assert.deepEqual([a.ref, a.entradas, a.saidas, a.saldo], ['2026-10', 200, 50, 150]);
+  });
+  test('mês de janeiro compara com dezembro do ano anterior', () => {
+    const b = loadBackend(); b.lanc({ data: '2026-12-10', valor: 80 });
+    assert.equal(b.call('dashboard.summary', { mes: '2027-01' }).anterior.entradas, 80);
+  });
+  test('dia compara com o dia anterior e ano com o ano anterior', () => {
+    const b = loadBackend(); b.lanc({ data: '2026-11-09', valor: 10 }); b.lanc({ data: '2025-03-01', valor: 30 });
+    assert.equal(b.call('dashboard.summary', { periodo: 'dia', ref: '2026-11-10' }).anterior.entradas, 10);
+    assert.equal(b.call('dashboard.summary', { periodo: 'ano', ref: '2026-11-10'.slice(0, 4) }).anterior.entradas, 30);
+  });
+  test('intervalo livre não tem comparação (null), nunca um número inventado', () => {
+    const b = loadBackend();
+    assert.equal(b.call('dashboard.summary', { periodo: 'intervalo', de: '2026-11-01', ate: '2026-11-15' }).anterior, null);
+  });
+});

@@ -54,7 +54,7 @@ function radarHtml(d, hoje) {
       <div class="seg mini"><button data-radar="saida" class="${pagar ? 'on' : ''}">A pagar</button><button data-radar="entrada" class="${pagar ? '' : 'on'}">A receber</button></div></div>
     <div class="radar-sum">${resumo}</div>
     ${b.qtd ? `<div class="list">${linhas}</div>${b.qtd > b.itens.length ? `<button class="btn" data-all style="width:100%;margin-top:10px">Ver todas (${b.qtd})</button>` : ''}`
-      : `<div class="empty">${pagar ? 'Nenhuma conta a pagar em aberto.' : 'Nenhuma conta a receber em aberto.'}</div>`}`;
+      : `<div class="empty vazio">${ico('cal')}<p>${pagar ? 'Nenhuma conta a pagar em aberto.' : 'Nenhuma conta a receber em aberto.'}</p><button class="btn" data-new="${pagar ? 'saida' : 'entrada'}">${ico('plus')} ${pagar ? 'Nova despesa' : 'Nova venda'}</button></div>`}`;
 }
 
 /** Período do fechamento: dia, mês (padrão) ou ano. O mês é compartilhado com a tela de Lançamentos. */
@@ -69,7 +69,7 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
   async render(v) {
     Dash.periodo = Store.faixa ? 'intervalo' : (Dash.periodo === 'intervalo' ? 'mes' : Dash.periodo);   // o período personalizado vale para o app todo
     const p = Dash.periodo, ref = p === 'intervalo' ? '' : Dash.ref(), hoje = today();
-    const cab = topo({ titulo: 'Painel', periodo: periodoCurto(p === 'intervalo' ? '' : ref), nav: p !== 'intervalo' });
+    const cab = topo({ titulo: 'Painel', sub: 'Visão geral financeira · ' + (p === 'intervalo' ? 'período personalizado' : periodoCurto(ref)), periodo: periodoCurto(p === 'intervalo' ? '' : ref), nav: p !== 'intervalo' });
     v.append(cab);
     const barra = h(`<div class="seg pseg">${[['dia', 'Dia'], ['mes', 'Mês'], ['ano', 'Ano']].map(([k, t]) => `<button data-periodo="${k}" class="${p === k ? 'on' : ''}">${t}</button>`).join('')}</div>`);
     const aoClicar = e => {
@@ -86,6 +86,11 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
     };
     barra.addEventListener('click', aoClicar); cab.addEventListener('click', aoClicar);
     v.append(barra);
+    // desktop: Dia | Mês | Ano na mesma linha do título e do período; celular: linha própria, abaixo
+    const lugar = () => { const desk = typeof matchMedia === 'function' && matchMedia('(min-width:900px)').matches, act = $('.h2-act', cab);
+      if (desk && act && barra.parentNode !== act) act.prepend(barra); else if (!desk && barra.parentNode === act) cab.after(barra); };
+    lugar(); Dash.lugar = lugar;
+    if (!Dash._mq && typeof matchMedia === 'function') { Dash._mq = matchMedia('(min-width:900px)'); Dash._mq.addEventListener && Dash._mq.addEventListener('change', () => { if (Dash.lugar) Dash.lugar(); }); }
 
     const d = await API.call('dashboard.summary', { periodo: p, ref, hoje, de: Store.faixa ? Store.faixa.de : undefined, ate: Store.faixa ? Store.faixa.ate : undefined });
     const de = { dia: 'do dia', mes: 'do mês', ano: 'do ano', intervalo: 'do período' }[p], titulo = { dia: 'Últimos 7 dias', mes: 'Últimos 6 meses', ano: `Mês a mês em ${ref}`, intervalo: 'No período' }[p];
@@ -94,7 +99,7 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
     const cats = d.porCategoria.length ? d.porCategoria.map(c =>
       `<div class="cat-row"><span class="nm">${esc(c.nome)}</span><span>${brl(c.total)}</span></div>
        <div class="bar" style="--c:${esc(c.cor)}"><i style="width:${c.total / maxCat * 100}%"></i></div>`).join('')
-      : `<div class="empty">Sem saídas realizadas neste ${{ dia: 'dia', mes: 'mês', ano: 'ano' }[p]}.</div>`;
+      : `<div class="empty vazio">${ico('chart')}<p>Sem saídas realizadas neste ${{ dia: 'dia', mes: 'mês', ano: 'ano' }[p]}.</p></div>`;
     const pend = d.porContato.length ? `<div class="card" style="margin-top:12px"><h3>Pendências por contato</h3>${d.porContato.map(c => {
       const net = c.aReceber - c.aPagar;
       return `<div class="pend"><span class="grow"><b>${esc(c.nome)}</b><br><small>${c.aReceber ? 'A receber ' + brl(c.aReceber) : ''}${c.aReceber && c.aPagar ? ' · ' : ''}${c.aPagar ? 'A pagar ' + brl(c.aPagar) : ''}</small></span>
@@ -114,34 +119,50 @@ App.register({ id: 'dashboard', label: 'Painel', icon: 'home', order: 10,
         return `<div class="fech"><span>${MESES[+s.mes.slice(5) - 1]}</span><span class="pos">${s.entradas ? fmtTab(s.entradas) : '—'}</span><span class="neg">${s.saidas ? fmtTab(s.saidas) : '—'}</span><b class="${sd < 0 ? 'neg' : ''}">${vazio ? '—' : fmtTab(sd)}</b></div>`; }).join('')}
       <div class="fech fech-t"><b>Ano</b><b class="pos">${fmtTab(d.entradas)}</b><b class="neg">${fmtTab(d.saidas)}</b><b class="${d.saldo < 0 ? 'neg' : ''}">${fmtTab(d.saldo)}</b></div></div>` : '';
 
+    // Variação sobre o período anterior: só aparece com base real (anterior ≠ 0); nunca inventa tendência.
+    const vsTxt = { dia: 'dia anterior', mes: 'mês anterior', ano: 'ano anterior' }[p];
+    const delta = (atual, antes, bomSobe) => {
+      if (!d.anterior || !vsTxt || !antes) return '';
+      const pc = (atual - antes) / Math.abs(antes) * 100, r = Math.round(pc * 10) / 10;
+      if (r === 0) return `<em class="dlt flat">= ${vsTxt}</em>`;
+      const bom = (r > 0) === bomSobe;
+      return `<em class="dlt ${bom ? 'good' : 'bad'}" title="vs ${vsTxt}">${r > 0 ? '▲' : '▼'} ${String(Math.abs(r)).replace('.', ',')}% <small>vs ${vsTxt}</small></em>`;
+    };
+    // Minigráfico do saldo: a mesma série do gráfico (entradas − saídas por ponto), sem eixos.
+    const spark = (() => {
+      const pts = (d.serie || []).map(x => x.entradas - x.saidas);
+      if (pts.length < 2 || pts.every(v => v === 0)) return '';
+      const mn = Math.min(...pts), mx = Math.max(...pts), W = 200, H = 44, rg = (mx - mn) || 1;
+      const xy = pts.map((v, i) => [Math.round(i / (pts.length - 1) * W * 10) / 10, Math.round((H - 4 - (v - mn) / rg * (H - 8)) * 10) / 10]);
+      const ln = xy.map((q, i) => (i ? 'L' : 'M') + q[0] + ' ' + q[1]).join(' ');
+      return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${ln} L${W} ${H} L0 ${H} Z" class="sp-a"/><path d="${ln}" class="sp-l"/></svg>`;
+    })();
     const rk = d.ranking || [], maxU = Math.max(1, ...rk.map(x => x.unidades));
     const vd = d.vendas || { vendido: 0, recebido: 0, aReceber: 0, pct: 0 };
     const pctTxt = String(vd.pct).replace('.', ',') + '%', pr = Math.min(100, Math.max(0, vd.pct));
-    const vendido = `<div class="card vr" style="margin-bottom:12px"><h3>Vendido × recebido</h3>${vd.vendido ? `
+    const ranking = rk.length ? `<div class="vr-rank"><h4>Produtos mais vendidos</h4>${rk.map((x, i) =>
+      `<div class="cat-row"><span class="nm">${i + 1}. ${esc(x.nome)}</span><span>${esc(qtdFmt(x.unidades))} un. · ${brl(x.valor)}</span></div><div class="bar" style="--c:var(--primary)"><i style="width:${x.unidades / maxU * 100}%"></i></div>`).join('')}</div>` : '';
+    const vendido = `<div class="card vr"><h3>Vendido × recebido</h3>${vd.vendido ? `
       <div class="vr-bar" role="img" aria-label="${vd.pct}% recebido"><i class="r" style="width:${pr}%">${pr >= 14 ? `<em>${pctTxt}</em>` : ''}</i><i class="a" style="width:${100 - pr}%">${pr < 14 && pr < 86 ? `<em>${pctTxt}</em>` : ''}</i></div>
       <div class="vr-leg"><span><small>Vendido</small><b>${brl(vd.vendido)}</b></span><span class="r"><small>Recebido</small><b>${brl(vd.recebido)}</b></span><span class="a"><small>A receber</small><b>${brl(vd.aReceber)}</b></span></div>`
-      : `<div class="empty">Nenhuma venda neste ${{ dia: 'dia', mes: 'mês', ano: 'ano' }[p]}.</div>`}
-      <div class="vr-foot"><button class="ib vr-i" data-vr-info aria-label="Como ler este cartão" aria-expanded="false">${ico('info')}</button><div class="vr-tip" role="tooltip">Pela data da venda: inclui tudo o que foi vendido no período, mesmo que o recebimento caia em outro mês. A porcentagem é a parte do vendido que já foi recebida.</div></div></div>`;
-    const ranking = `<div class="card" style="margin-top:12px"><h3>Produtos mais vendidos</h3>${rk.length ? rk.map((x, i) =>
-      `<div class="cat-row"><span class="nm">${i + 1}º ${esc(x.nome)}</span><span>${esc(qtdFmt(x.unidades))} un. · ${brl(x.valor)}</span></div><div class="bar" style="--c:var(--primary)"><i style="width:${x.unidades / maxU * 100}%"></i></div>`).join('')
-      : `<div class="empty">Nenhuma venda de produto neste ${{ dia: 'dia', mes: 'mês', ano: 'ano' }[p]}.</div>`}<small>Pela data da venda.</small></div>`;
+      : `<div class="empty vazio">${ico('chart')}<p>Nenhuma venda registrada neste ${{ dia: 'dia', mes: 'mês', ano: 'ano' }[p]}.</p><button class="btn" data-new="entrada">${ico('plus')} Registrar primeira venda</button></div>`}
+      ${ranking}<div class="vr-foot"><button class="ib vr-i" data-vr-info aria-label="Como ler este cartão" aria-expanded="false">${ico('info')}</button><div class="vr-tip" role="tooltip">Pela data da venda: inclui tudo o que foi vendido no período, mesmo que o recebimento caia em outro mês. A porcentagem é a parte do vendido que já foi recebida.</div></div></div>`;
     v.append(h(`<div>
       <div class="kpis">
-        <div class="card kpi hero"><span>Saldo ${de}</span><b data-saldo>${brl(d.saldo)}</b></div>
-        <div class="card kpi"><span class="pos">${ico('up')} Entradas</span><b>${brl(d.entradas)}</b></div>
-        <div class="card kpi"><span class="neg">${ico('down')} Saídas</span><b>${brl(d.saidas)}</b></div>
-        <div class="card kpi wide"><span>${ico('clock')} A pagar (em aberto)</span><b class="neg">${brl(d.contasPagar.total)}</b>
-          <small>${d.contasPagar.vencidas.qtd ? `<span class="neg">${d.contasPagar.vencidas.qtd} vencida${d.contasPagar.vencidas.qtd > 1 ? 's' : ''} · ${brl(d.contasPagar.vencidas.total)}</span>` : 'Nenhuma vencida'} · A receber ${brl(d.contasReceber.total)}</small></div>
+        <div class="card kpi hero"><span class="lb">Saldo ${de}</span><b data-saldo>${brlM(d.saldo)}</b>${d.anterior ? delta(d.saldo, d.anterior.saldo, true) : ''}${spark}</div>
+        <div class="card kpi"><span class="lb">Entradas<i class="bub in">${ico('up')}</i></span><b>${brlM(d.entradas)}</b>${d.anterior ? delta(d.entradas, d.anterior.entradas, true) : ''}</div>
+        <div class="card kpi"><span class="lb">Saídas<i class="bub out">${ico('down')}</i></span><b>${brlM(d.saidas)}</b>${d.anterior ? delta(d.saidas, d.anterior.saidas, false) : ''}</div>
+        <div class="card kpi wide"><span class="lb">A pagar (em aberto)<i class="bub late">${ico('clock')}</i></span><b>${brlM(d.contasPagar.total)}</b>
+          <small>${d.contasPagar.vencidas.qtd ? `<span class="neg">${d.contasPagar.vencidas.qtd} vencida${d.contasPagar.vencidas.qtd > 1 ? 's' : ''} · ${brl(d.contasPagar.vencidas.total)}</span>` : '<span>Nenhuma vencida</span>'}<span>A receber ${brl(d.contasReceber.total)}</span></small></div>
       </div>
-      ${vendido}
-      <div class="card" id="radar" style="margin-bottom:12px">${radarHtml(d, hoje)}</div>
+      <div class="grid2 g-main">${vendido}<div class="card" id="radar">${radarHtml(d, hoje)}</div></div>
       <div class="grid2">
         <div class="card"><h3>${titulo}</h3>
           <div class="chart-wrap"></div>
           <div class="row" style="gap:16px;margin-top:6px"><small><b class="pos">●</b> Entradas</small><small><b class="neg">●</b> Saídas</small></div></div>
         <div class="card"><h3>Maiores saídas</h3>${cats}</div>
-      </div>${mov}${tabela}${ranking}${pend}</div>`));
-    UI.countUp($('[data-saldo]', v), d.saldo);   // só o Saldo do mês anima
+      </div>${mov}${tabela}${pend}</div>`));
+    UI.countUp($('[data-saldo]', v), d.saldo, brlM);   // só o Saldo do mês anima
 
     const radar = $('#radar', v), todos = [...d.contasPagar.itens, ...d.contasReceber.itens];
     const vrB = $('[data-vr-info]', v);   // ícone de informação: no desktop o mouse por cima mostra a legenda; no celular, toque abre/fecha

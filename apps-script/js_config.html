@@ -1,5 +1,5 @@
 <script>
-App.register({ id: 'config', label: 'Ajustes', icon: 'settings', order: 90, refreshable: false,
+App.register({ id: 'config', label: 'Ajustes', icon: 'settings', order: 90, sec: 'sistema', refreshable: false,
   render(v) {
     const d = Object.assign({}, Store.config);
     let saved = JSON.stringify(d);
@@ -14,7 +14,7 @@ App.register({ id: 'config', label: 'Ajustes', icon: 'settings', order: 90, refr
       <div class="grid2 cfg">
       <div class="card"><h3>Identidade</h3>
         <label>Nome da empresa<input id="s-emp" maxlength="40"></label>
-        <label>Slogan (aparece na tela de abertura)<input id="s-slg" maxlength="60" placeholder="Ex.: Seu negócio doce, organizado"></label>
+        <label>Subtítulo (abaixo do nome, na barra lateral e na abertura)<input id="s-slg" maxlength="60" placeholder="Gestão financeira"></label>
         <div class="logo-edit"><div class="logo"></div><div style="flex:1">
           <div class="row"><button class="btn" data-up>Enviar logo</button><button class="btn" data-rm>Remover</button></div>
           <input id="s-file" type="file" accept="image/*" hidden></div></div>

@@ -3,15 +3,21 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
-## [1.18.0] - 2026-12-08
+## [1.18.0] - 2026-12-14
 
-### Plataforma base — assinatura "FluxPlus by DevDias" (1ª atualização)
-- Nova marca da plataforma no app, em SVG embutido do kit v2 (módulo `js_marca.html`, gerado por `scripts/gerar-marca.js`). **Padrão obrigatório**; remover/personalizar a assinatura é serviço sob medida, à parte.
-- **Desktop:** logo horizontal (sem assinatura) no rodapé da barra lateral, abaixo de "Novo lançamento". **Celular:** símbolo no canto direito do cabeçalho.
-- **Abertura (splash):** logo com assinatura "by DevDias Tech Solutions" no rodapé; fundo neutro (claro/escuro conforme o tema) no lugar do bege. **Tela do PIN:** versão branca ou preta, escolhida pelo contraste (≥ 3:1, WCAG 1.4.11) com a cor da empresa e o fim do degradê. **Sobre o aplicativo:** logo com assinatura no topo.
-- As cores do logo nunca são alteradas: só a versão (claro/escuro, mono branco/preto). Sem filtro, sombra ou transparência.
-- PWA: ícones, favicon e manifesto do kit (nome FluxPlus, cor #161B31); tela offline e modelo da página sem "DoSim".
-- Testes: REG-043. Só o app (PWA) muda; servidor igual (`minServidor` 1.14.0).
+### Melhorias da plataforma base (1.18 a 1.25) trazidas para o DoSim
+A plataforma base evoluiu em paralelo. Esta versão traz para o DoSim tudo o que era melhoria de uso e visual. **Ficou de fora de propósito:** chave de ativação, marca FluxPlus, remoção da PWA e o assistente de instalação. O DoSim segue com a marca DoSim, a PWA no GitHub Pages e sem licença. A numeração `REG-049` a `REG-059` vem da base (o DoSim estava em `REG-042`).
+
+- **Extrato (novo, `REG-057`, `REG-058`, `REG-059`):** tela própria em Operação e aba no celular. Visão geral **A receber / A pagar** com período (Tudo, Mês com setas, Intervalo) e 4 indicadores (Total a receber com a barra de idade da dívida, Vencido, A vencer, Recebido no período). Lista **Quem deve** com busca, do maior saldo para o menor; cliente cadastrado e nome digitado igual somam juntos; lançamentos sem cliente aparecem como "Sem nome". **Extrato do cliente** (lado a lado no computador; lista e depois extrato no celular): WhatsApp, Copiar e PDF; filtros Em aberto / Vencidas / A vencer / Pagas; ordenar por vencimento ou valor; seleção de contas, **Cobrar só a selecionada** e **Marcar como recebido/pago em lote** (janela interna, com data e forma). Menções de outra pessoa ("amiga do fulano") ficam fora do total, com aviso e **Revisar**. Em Contatos, cliente ganhou o botão **Ver extrato**. Rotas novas: `extrato.visao`, `extrato.receber`, `extrato.gerar`.
+- **Painel premium (`REG-051`, `REG-053`):** título com subtítulo e Dia | Mês | Ano na mesma linha no desktop, cartões mais suaves, KPIs com ícone e centavos mais leves, **variação sobre o período anterior** (▲/▼ com %, só com base real; saída que sobe fica em vermelho), **minigráfico** no Saldo, ranking de produtos em "Vendido × recebido" e estados vazios com ação. `dashboard.summary` devolve `anterior`.
+- **Celular:** valores de 5 dígitos não estouram mais a legenda de "Vendido × recebido" no Painel; botão flutuante e aba ativa refinados.
+- **Barra lateral (`REG-049`, `REG-050`, `REG-054`, `REG-056`):** seções (Operação, Cadastros, Sistema), "Novo lançamento" em pílula no topo, logo da empresa maior, subtítulo editável abaixo do nome, item ativo discreto, tema claro/escuro por botão só com ícone (grava nos Ajustes). Densidade compacta até 1400 px (notebook) para o menu caber sem cortar o rodapé.
+- **Tipografia e ícones:** fonte **Geist** e um único conjunto de ícones (Tabler, traço 1,75) em todo o app.
+- **Atalho de teclado N** abre o novo lançamento (ignorado ao digitar, com Ctrl/⌘/Alt ou com janela aberta). Sobre ganhou o card "Atalhos de teclado" (escondido no celular) (`REG-052`).
+- **Menu DoSim na planilha (`REG-055`):** **Definir PIN de acesso** (6 a 12 números, recusa letras e PIN óbvio, nunca repete o PIN na tela) e **Endereço do aplicativo**. Antes o PIN só podia ser definido em "Propriedades do script".
+- **Ajustes:** o campo "Slogan" passou a se chamar **Subtítulo (abaixo do nome, na barra lateral e na abertura)**.
+- Abertura (splash): ganhou variante escura quando o tema é escuro; segue com a identidade DoSim e "by DevDias Tech Solutions".
+- Servidor e tela mudam juntos (`minServidor` continua 1.14.0). Publique o Apps Script **e** a PWA.
 
 ## [1.17.1] - 2026-12-04
 

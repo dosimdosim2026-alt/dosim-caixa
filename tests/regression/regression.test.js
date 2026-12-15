@@ -253,14 +253,50 @@ describe('REG-023 — celular: arrastar a tela espremia o cabeçalho/barra infer
   });
 });
 
-describe('REG-043 — assinatura "FluxPlus by DevDias" obrigatória na interface (1ª atualização da plataforma base)', () => {
-  const f = loadFront(['js_marca.html', 'js_core.html', 'js_sobre.html']);
-  test('a cor do logo da plataforma nunca é recolorida: o cliente só muda a versão (mono por contraste)', () => {
-    const t = f.eval("Marca.tomPin('#FFD54F')"); assert.equal(t, 'preto');
-    assert.ok(f.eval("Marca.contraste('#000000', '#FFD54F')") >= 4.5);
-    assert.ok(!/fill="#/.test(f.eval("Marca.svg('hcom')")), 'o SVG usa classes, não cor fixa');
+describe('REG-049 — "Novo lançamento" fica no topo da sidebar, antes da navegação', () => {
+  test('o botão da sidebar vem depois da marca e antes da lista de navegação', () => {
+    const c = fs.readFileSync(path.join(ROOT_, 'apps-script/js_core.html'), 'utf8');
+    const side = c.slice(c.indexOf('<aside class="side">'), c.indexOf('</aside>'));
+    assert.ok(side.indexOf('brand-name') < side.indexOf('side-new') && side.indexOf('side-new') < side.indexOf('grow-nav'));
   });
-  test('a assinatura aparece na splash e em "Sobre", e não depende de texto solto', () => {
-    assert.match(f.eval("Splash.html({})"), /fp-s/); assert.match(f.eval("sobreHtml(APP_INFO, null, 'x', false)"), /fp-sobre/);
+});
+
+describe('REG-050 — botão "Novo lançamento" da sidebar é único em altura e largura', () => {
+  test('tem altura e largura próprias e não estica na coluna', () => {
+    const css = fs.readFileSync(path.join(ROOT_, 'apps-script/css.html'), 'utf8');
+    const m = css.match(/\.side-new\{([^}]*)\}/); assert.ok(m, 'regra .side-new não encontrada');
+    assert.match(m[1], /align-self:flex-start/); assert.match(m[1], /height:var\(--new-h\)/); assert.match(m[1], /min-width:var\(--new-w\)/);
+    assert.match(m[1], /height:var\(--new-h\)/);
+    // em qualquer densidade o botão é mais alto que os itens do menu e mais estreito que a coluna
+    for (const bloco of css.match(/:root\{--sb-w:[^}]*\}/g)) {
+      const v = k => Number(bloco.match(new RegExp('--' + k + ':(\\d+)px'))[1]);
+      assert.ok(v('new-h') > v('nav-h'), bloco); assert.ok(v('new-w') < v('sb-w') - 28, bloco);
+    }
   });
+  test('REG-054: telas de notebook (até 1400 px) usam densidade compacta e a barra lateral cabe em ~630 px de altura', () => {
+    const css = fs.readFileSync(path.join(ROOT_, 'apps-script/css.html'), 'utf8');
+    assert.match(css, /@media\(min-width:900px\) and \(max-width:1400px\)\{\s*:root\{--sb-w:228px/);
+    assert.match(css, /--ring:64px/); assert.match(css, /--fs:13\.5px/);
+    assert.match(css, /\.grow-nav\{[^}]*overflow-y:auto/);   // se faltar altura, o menu rola em vez de cortar o rodapé
+  });
+
+describe('REG-056 — sidebar refinada: Geist, ícones Tabler, títulos de seção com filete, botão Novo em pílula', () => {
+  const css = fs.readFileSync(path.join(ROOT_, 'apps-script/css.html'), 'utf8');
+  const core = fs.readFileSync(path.join(ROOT_, 'apps-script/js_core.html'), 'utf8');
+  const idx = fs.readFileSync(path.join(ROOT_, 'apps-script/index.html'), 'utf8');
+  test('a fonte do app inteiro é a Geist (carregada no index e usada em --font)', () => {
+    assert.match(idx, /family=Geist:wght@/); assert.match(css, /--font:'Geist'/); assert.ok(!/Plus.Jakarta/.test(idx + css));
+  });
+  test('ícones: um conjunto só (Tabler), traço 1,75, e os usados pelos menus existem', () => {
+    assert.match(core, /stroke-width="1\.75"/);
+    for (const n of ['home', 'list', 'box', 'users', 'tag', 'settings', 'info', 'plus', 'moon', 'sun']) assert.match(core, new RegExp('\\n  ' + n + ":'<"), n);
+  });
+  test('título de seção: caixa alta pequena com filete; item ativo sem anel e sem barra lateral', () => {
+    assert.match(css, /\.grp-t\{display:flex;[^}]*text-transform:uppercase[^}]*\}\.grp-t::after\{[^}]*height:1px/);
+    assert.ok(!/\.side \.nav\.on::before/.test(css)); assert.match(css, /\.side \.nav\.on\{background:var\(--surface-2\)/);
+  });
+  test('botão Novo em pílula; logo da empresa maior (76 px, 64 px no notebook)', () => {
+    assert.match(css, /\.side-new\{[^}]*border-radius:99px/); assert.match(css, /--ring:76px/); assert.match(css, /--ring:64px/);
+  });
+});
 });

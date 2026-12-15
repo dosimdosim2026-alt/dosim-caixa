@@ -17,5 +17,5 @@ describe('REG-031 — esqueleto de carregamento e contagem do Saldo do mês', ()
     assert.match(core, /UI\.countUp = function \(el, valor/); assert.match(dash, /UI\.countUp\(/);
     assert.equal((dash.match(/UI\.countUp\(/g) || []).length, 1, 'apenas um número anima');
   });
-  test('o número final é sempre o exato (arredondado só durante a animação)', () => assert.match(core, /el\.textContent = fmt\(valor\)/));
+  test('o número final é sempre o exato (arredondado só durante a animação)', () => assert.match(core, /el\.innerHTML = fmt\(valor\)/));
 });

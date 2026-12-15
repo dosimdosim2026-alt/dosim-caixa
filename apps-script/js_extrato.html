@@ -1,0 +1,211 @@
+<script>
+/**
+ * Extrato: quanto os clientes (ou você, aos fornecedores) devem, quem deve e o extrato de cada um.
+ * Visão geral com período + lista "Quem deve"; ao escolher alguém, o extrato dele(a) com cobrança por WhatsApp,
+ * seleção de contas e baixa em lote. No celular são duas telas (lista → extrato); no computador, lado a lado.
+ * "amiga do Evaldo" lançado na conta de outra pessoa NÃO entra no extrato do Evaldo: vira "menção" para revisar.
+ */
+const Extrato = {
+  dir: 'entrada', per: 'mes', alvo: null, mdet: false, q: '', vis: null, res: null,
+  st: 'aberto', ord: 'venc', sel: new Set(), inc: new Set(),
+  /** Período em datas (De/Até) conforme o modo: tudo, mês do app ou intervalo escolhido. */
+  faixa() {
+    if (this.per === 'tudo') return {};
+    if (this.per === 'intervalo' && Store.faixa) return { de: Store.faixa.de, ate: Store.faixa.ate };
+    const m = Store.mes, [y, n] = m.split('-').map(Number);
+    return { de: m + '-01', ate: m + '-' + String(new Date(y, n, 0).getDate()).padStart(2, '0') };
+  },
+  periodoTxt() { return this.per === 'tudo' ? 'Tudo' : periodoCurto(); },
+  sub() {
+    const n = this.vis ? this.vis.qtd_devedores : 0, s = n === 1 ? '1 com saldo em aberto' : n + ' com saldo em aberto';
+    return (this.dir === 'saida' ? 'O que você deve aos fornecedores' : 'Quanto seus clientes ainda devem a você') + (this.vis ? ' · ' + s : '');
+  },
+  async carregarVisao() { this.vis = await API.call('extrato.visao', Object.assign({ direcao: this.dir, hoje: today() }, this.faixa())); },
+  async gerar() {
+    this.sel = new Set(); this.inc = new Set();
+    this.res = this.alvo ? await API.call('extrato.gerar', Object.assign({ alvo: this.alvo, direcao: this.dir, incluir_pagos: true, hoje: today() }, this.faixa())) : null;
+  },
+  /** Abre o extrato de um contato a partir de outra tela (Contatos → Ver extrato). */
+  abrir(id) { this.dir = 'entrada'; this.per = 'tudo'; this.alvo = { tipo: 'contato', id }; this.mdet = true; this.res = null; return App.go('extrato'); },
+
+  palavras: t => norm(t).split(/[^a-z0-9]+/).filter(Boolean),
+  /** Cada palavra digitada começa alguma palavra do nome ("eva" acha "Evaldo"). */
+  casa(nome) { const ws = this.palavras(this.q); if (!ws.length) return true; const a = this.palavras(nome); return ws.every(w => a.some(x => x.startsWith(w))); },
+  vencTxt(l) {
+    if (l.status === 'pago') return { t: 'Pago ' + fmtDate(l.data_pagamento || l.data).slice(0, 5), c: 'ok' };
+    if (l.atraso > 0) return { t: l.atraso === 1 ? 'Venceu ontem' : 'Há ' + l.atraso + ' dias', c: 'late' };
+    return { t: l.vence === Extrato.res.hoje ? 'Vence hoje' : 'Vence ' + fmtDate(l.vence).slice(0, 5), c: l.vence === Extrato.res.hoje ? 'warn' : '' };
+  },
+  /** Totais: os do extrato + as menções que a pessoa marcou como "são dele". */
+  totais() {
+    const r = this.res, t = Object.assign({}, r.totais);
+    r.mencoes.forEach((l, i) => { if (this.inc.has(i) && l.status === 'pendente') { t.aberto += l.valor; t.qtd_aberto++; if (l.vence < r.hoje) t.vencido += l.valor; else t.a_vencer += l.valor; } });
+    ['aberto', 'vencido', 'a_vencer'].forEach(k => { t[k] = Math.round(t[k] * 100) / 100; });
+    return t;
+  },
+  /** Linhas do extrato + menções incluídas (cada uma lembra de quem é). */
+  linhasUsadas() { const r = this.res; return r.linhas.concat(r.mencoes.filter((l, i) => this.inc.has(i)).map(l => Object.assign({ men: true }, l))); },
+  filtradas() {
+    const u = this.linhasUsadas(), f = { aberto: l => l.status === 'pendente', vencidas: l => l.status === 'pendente' && l.atraso > 0,
+      a_vencer: l => l.status === 'pendente' && !(l.atraso > 0), pagas: l => l.status !== 'pendente' }[this.st];
+    const k = this.ord === 'valor' ? (a, b) => b.valor - a.valor : (a, b) => a.vence < b.vence ? -1 : a.vence > b.vence ? 1 : 0;
+    return u.filter(f).sort(this.st === 'pagas' ? (a, b) => (b.data_pagamento || '') < (a.data_pagamento || '') ? -1 : 1 : k);
+  },
+  contagens() {
+    const u = this.linhasUsadas(), p = u.filter(l => l.status === 'pendente');
+    return { aberto: p.length, vencidas: p.filter(l => l.atraso > 0).length, a_vencer: p.filter(l => !(l.atraso > 0)).length, pagas: u.length - p.length };
+  },
+  /** Linhas escolhidas na tabela (só as em aberto). */
+  escolhidas() { return this.linhasUsadas().filter(l => l.status === 'pendente' && this.sel.has(l.ids[0])); },
+  soma: ls => Math.round(ls.reduce((s, l) => s + l.valor, 0) * 100) / 100,
+  /** Texto pronto para WhatsApp: com contas escolhidas, só elas; senão, tudo que está em aberto. */
+  texto(soSel) {
+    const r = this.res, pagar = r.direcao === 'saida', todas = this.linhasUsadas().filter(l => l.status === 'pendente');
+    const ls = soSel ? this.escolhidas() : todas, tot = this.soma(ls), venc = this.soma(ls.filter(l => l.atraso > 0));
+    const linha = l => { const v = this.vencTxt(l); return `• ${fmtDate(l.data)} · ${l.descricao}${l.itens.length ? ' (' + l.itens.map(x => (x.quantidade ? x.quantidade + '× ' : '') + x.descricao).join(', ') + ')' : ''} · ${brl(l.valor)}${l.atraso > 0 ? ' — venceu há ' + l.atraso + (l.atraso === 1 ? ' dia' : ' dias') : v.t !== '' && l.vencimento ? ' — vence ' + fmtDate(l.vence).slice(0, 5) : ''}`; };
+    return [`*${pagar ? 'Contas a pagar' : 'Extrato de contas em aberto'}*`, `${pagar ? 'Fornecedor' : 'Cliente'}: ${r.alvo.nome}`, `Emitido em ${fmtDMA(r.hoje)}`, '',
+      ...ls.map(linha), '', `*Total ${soSel ? 'selecionado' : 'em aberto'}: ${brl(tot)}*`, ...(venc > 0 ? [`Vencido: ${brl(venc)}`] : []), '', Store.config.empresa || ''].join('\n').trim();
+  },
+  copiar(txt) {
+    const ok = () => UI.toast('Texto copiado');
+    const velho = () => { const a = document.createElement('textarea'); a.value = txt; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) { UI.toast('Não foi possível copiar', true); } a.remove(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, velho); else velho();
+  },
+  /** Telefone para o wa.me: só números; 10 ou 11 dígitos ganham o 55 do Brasil. */
+  fone(t) { const d = String(t || '').replace(/\D/g, ''); return d.length === 10 || d.length === 11 ? '55' + d : d; },
+  inicial: n => (String(n).trim()[0] || '?').toUpperCase(),
+
+  /* ---------- peças de HTML ---------- */
+  aging(a, total) {
+    if (!(total > 0)) return '';
+    const seg = [['a_vencer', 'A vencer', 'g'], ['d1_7', '1–7 dias', 'y'], ['d8_30', '8–30 dias', 'o'], ['d30p', '+30 dias', 'r']];
+    return `<div class="x-ag"><div class="x-agb">${seg.filter(s => a[s[0]] > 0).map(s => `<i class="${s[2]}" style="flex:${a[s[0]]}"></i>`).join('')}</div>
+      <div class="x-agl">${seg.filter(s => a[s[0]] > 0).map(s => `<span><i class="${s[2]}"></i>${s[1]} <b>${brl(a[s[0]])}</b></span>`).join('')}</div></div>`;
+  },
+  kpisHtml() {
+    const v = this.vis, t = v.totais, pagar = this.dir === 'saida';
+    const prox = v.proximo ? `próximo: ${fmtDate(v.proximo.data).slice(0, 5)} · ${esc(v.proximo.nome)}` : 'nada a vencer';
+    return `<div class="x-kpis">
+      <div class="card x-k hero"><small>${pagar ? 'Total a pagar' : 'Total a receber'}</small><b>${brl(t.aberto)}</b>${this.aging(v.aging, t.aberto)}</div>
+      <div class="card x-k bad"><small>Vencido</small><b>${brl(t.vencido)}</b><em>${v.qtd_vencidos ? `${v.qtd_vencidos} ${pagar ? 'fornecedor' + (v.qtd_vencidos > 1 ? 'es' : '') : 'cliente' + (v.qtd_vencidos > 1 ? 's' : '')} · mais antigo há ${v.mais_antigo} dias` : 'nada vencido'}</em></div>
+      <div class="card x-k"><small>A vencer</small><b>${brl(t.a_vencer)}</b><em>${prox}</em></div>
+      <div class="card x-k good"><small>${pagar ? 'Pago' : 'Recebido'} no período</small><b>${brl(t.recebido)}</b><em>${t.qtd_recebido} ${t.qtd_recebido === 1 ? 'conta quitada' : 'contas quitadas'}</em></div></div>`;
+  },
+  listaHtml() {
+    const v = this.vis, ds = v.devedores.filter(d => this.casa(d.nome)), ws = this.palavras(this.q);
+    const ativo = d => this.alvo && ((this.alvo.tipo === 'contato' && d.id === this.alvo.id) || (this.alvo.tipo === 'avulso' && (this.alvo.sem_nome ? d.sem_nome : d.nome === this.alvo.nome)));
+    const linha = d => { const c = d.vencido > 0;
+      return `<button class="x-row${ativo(d) ? ' on' : ''}" data-k="${d.tipo === 'contato' ? 'c:' + esc(d.id) : d.sem_nome ? 'n:' : 'a:' + esc(d.nome)}"><span class="x-av${c ? ' late' : ''}">${esc(this.inicial(d.nome))}</span>
+        <span class="x-rn"><b>${esc(d.nome)}</b><small class="${c ? 'late' : ''}">${d.qtd} ${d.qtd === 1 ? 'conta' : 'contas'} · ${c ? 'há ' + d.atraso_max + (d.atraso_max === 1 ? ' dia' : ' dias') : 'a vencer'}</small></span>
+        <span class="x-rv"><b>${brl(d.aberto)}</b><small class="${c ? 'late' : ''}">${c ? 'venc. ' + brl(d.vencido) : 'a vencer'}</small></span></button>`; };
+    let h = ds.map(linha).join('');
+    if (!ds.length) h = `<div class="x-vz">${v.devedores.length && ws.length ? 'Ninguém com esse nome em aberto.' : 'Ninguém com saldo em aberto neste período.'}</div>`;
+    if (ws.join('').length >= 2 && !ds.length) h += `<button class="x-txt" data-txt="${esc(this.q.trim())}">${ico('search')}<span>Buscar “${esc(this.q.trim())}” no texto dos lançamentos</span></button>`;
+    return h;
+  },
+  detalheHtml() {
+    if (!this.alvo) return `<div class="x-vz big">${ico('receipt')}<p>Escolha ${this.dir === 'saida' ? 'um fornecedor' : 'um cliente'} na lista para ver o extrato.</p></div>`;
+    if (!this.res) return '<div class="x-vz">Carregando…</div>';
+    const r = this.res, t = this.totais(), pagar = r.direcao === 'saida', tx = r.alvo.tipo === 'texto', tel = r.alvo.telefone;
+    const c = this.contagens(), ls = this.filtradas(), n = this.escolhidas();
+    const chip = (k, t2) => `<button data-st="${k}" class="${this.st === k ? 'on' : ''}">${t2} <b>${c[k]}</b></button>`;
+    const nm = r.mencoes.length - this.inc.size;
+    const men = r.mencoes.length ? `<div class="x-men"><span>${ico('info')}<span>${nm > 0 ? `${nm} ${nm === 1 ? 'lançamento de outra pessoa cita' : 'lançamentos de outras pessoas citam'} “${esc(r.alvo.nome.split(' ')[0])}” e não ${nm === 1 ? 'está somado' : 'estão somados'}` : 'Menções incluídas neste extrato'}</span></span><button data-rev>Revisar</button></div>` : '';
+    let corpo;
+    if (!ls.length) corpo = `<div class="x-vz">${this.st === 'pagas' ? 'Nenhuma conta paga neste período.' : this.st === 'vencidas' ? 'Nenhuma conta vencida.' : this.st === 'a_vencer' ? 'Nenhuma conta a vencer.' : 'Nada em aberto neste período.'}</div>`;
+    else corpo = ls.map(l => { const v = this.vencTxt(l), k = l.ids[0];
+      const itens = l.itens.length ? `<small>${l.itens.map(x => esc((x.quantidade ? x.quantidade + '× ' : '') + x.descricao)).join(' · ')}${l.taxa ? ' · entrega ' + brl(l.taxa) : ''}</small>` : '';
+      const par = l.parcelas ? ` · parcela ${l.parcela}/${l.parcelas}` : '';
+      return `<label class="x-ln${l.status === 'pago' ? ' paid' : ''}${this.sel.has(k) ? ' on' : ''}">${l.status === 'pendente' ? `<input type="checkbox" data-sel="${esc(k)}" ${this.sel.has(k) ? 'checked' : ''} aria-label="Selecionar conta">` : '<span class="x-nocb"></span>'}
+        <span class="x-ld"><b>${esc(l.descricao)}</b>${itens}<small>${fmtDate(l.data)}${par}${(tx || l.men) && l.de ? ' · de ' + esc(l.de) : ''}</small></span>
+        <span class="x-lv"><i class="chip ${v.c}">${esc(v.t)}</i><b>${brl(l.valor)}</b></span></label>`; }).join('');
+    const bar = n.length ? `<div class="x-bar"><span><b>${n.length} ${n.length === 1 ? 'selecionada' : 'selecionadas'}</b> · ${brl(this.soma(n))} <em>de ${brl(t.aberto)} em aberto</em></span>
+      <span class="x-bb">${!pagar ? '<button class="btn" data-cobrar>Cobrar só ' + (n.length === 1 ? 'a selecionada' : 'as selecionadas') + '</button>' : ''}<button class="btn primary" data-baixa>${pagar ? 'Marcar como pago' : 'Marcar como recebido'}</button></span></div>` : '';
+    return `<div class="x-dh"><button class="ib x-back no-print" data-voltar aria-label="Voltar à lista">${ico('back')}</button>
+        <span class="x-av big${t.vencido > 0 ? ' late' : ''}">${esc(this.inicial(r.alvo.nome))}</span>
+        <span class="x-dn"><b>${esc(r.alvo.nome)}</b><small>${tx ? 'Resultado da busca por texto' : esc(r.alvo.telefone || 'Sem telefone cadastrado')}</small></span>
+        <span class="x-act no-print">${!pagar && tel ? `<button class="btn primary" data-wa>${ico('wa')}<span>WhatsApp</span></button>` : ''}<button class="btn" data-copiar>${ico('copy')}<span>Copiar</span></button><button class="btn" data-pdf aria-label="Imprimir ou salvar em PDF">${ico('print')}<span>PDF</span></button></span></div>
+      <div class="x-dres"><span><small>Em aberto</small><b>${brl(t.aberto)}</b></span><span class="chips-r">${t.vencido > 0 ? `<i class="chip late">Vencido ${brl(t.vencido)}</i>` : ''}${t.a_vencer > 0 ? `<i class="chip">A vencer ${brl(t.a_vencer)}</i>` : ''}</span></div>
+      ${tx ? '<small class="x-aviso">Confira de quem é cada conta antes de enviar: a busca por texto mistura pessoas.</small>' : ''}
+      <div class="x-fl no-print"><div class="x-st">${chip('aberto', 'Em aberto')}${chip('vencidas', 'Vencidas')}${chip('a_vencer', 'A vencer')}${chip('pagas', 'Pagas')}</div>
+        <button class="x-or" data-ord>Ordenar: ${this.ord === 'valor' ? 'valor' : 'vencimento'}</button></div>
+      <div class="x-tb">${corpo}</div>${men}${bar}`;
+  },
+  paintLista() { const l = $('#x-list'); if (l) l.innerHTML = this.listaHtml(); },
+  paintDet() { const d = $('#x-det'); if (d) { d.innerHTML = this.detalheHtml(); } const r = $('#x-root'); if (r) r.classList.toggle('mdet', this.mdet); },
+  async recarregar(v) { await this.carregarVisao(); await this.gerar(); this.paintTudo(); },
+  paintTudo() {
+    const k = $('#x-kpis'); if (k) k.innerHTML = this.kpisHtml();
+    const s = $('.h-sub'); if (s) s.textContent = this.sub();
+    this.paintLista(); this.paintDet();
+  },
+  baixaModal() {
+    const n = this.escolhidas(), pagar = this.dir === 'saida', hoje = today();
+    const formas = FORMAS.map(f => `<option value="${f[0]}" ${f[0] === 'pix' ? 'selected' : ''}>${f[1]}</option>`).join('');
+    UI.modal(pagar ? 'Marcar como pago' : 'Marcar como recebido', `<p style="margin-bottom:14px"><b>${n.length} ${n.length === 1 ? 'conta' : 'contas'} · ${brl(this.soma(n))}</b><br><small class="muted">${esc(this.res.alvo.nome)}</small></p>
+      <label>${pagar ? 'Data do pagamento' : 'Data do recebimento'}<input id="xb-data" type="date" value="${hoje}" max="${hoje}"></label>
+      <label>${pagar ? 'Forma de pagamento' : 'Forma de recebimento'}<select id="xb-forma">${formas}</select></label>
+      <div class="row end"><button class="btn primary" data-ok>${pagar ? 'Confirmar pagamento' : 'Confirmar recebimento'}</button></div>`,
+      (box, close) => box.addEventListener('click', e => { const b = e.target.closest('[data-ok]'); if (!b) return;
+        const data = $('#xb-data', box).value; if (!dataOk(data)) return UI.toast('Informe uma data válida.', true);
+        UI.busy(b, async () => { await API.call('extrato.receber', { ids: [].concat(...n.map(l => l.ids)), data_pagamento: data, forma: $('#xb-forma', box).value, direcao: this.dir, hoje });
+          close(); UI.toast(pagar ? 'Pagamento registrado' : 'Recebimento registrado'); await this.recarregar(); }, 'Registrando…'); }));
+  },
+  revisarModal() {
+    const r = this.res;
+    UI.modal('Lançamentos que citam “' + r.alvo.nome.split(' ')[0] + '”', `<p class="muted" style="margin-bottom:12px">São de outras pessoas e não estão somados. Marque os que realmente são ${r.direcao === 'saida' ? 'deste fornecedor' : 'dele(a)'}.</p>` +
+      r.mencoes.map((l, i) => `<label class="x-ln"><input type="checkbox" data-i="${i}" ${this.inc.has(i) ? 'checked' : ''}><span class="x-ld"><b>${esc(l.descricao)}</b><small>${fmtDate(l.data)} · de ${esc(l.de)}</small></span><span class="x-lv"><b>${brl(l.valor)}</b></span></label>`).join('') +
+      '<div class="row end" style="margin-top:14px"><button class="btn primary" data-ok>Aplicar</button></div>',
+      (box, close) => box.addEventListener('click', e => { if (!e.target.closest('[data-ok]')) return;
+        this.inc = new Set($$('input[data-i]:checked', box).map(i => +i.dataset.i)); close(); this.paintDet(); }));
+  }
+};
+const dataOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today();
+
+App.register({ id: 'extrato', label: 'Extrato', icon: 'receipt', order: 22,
+  async render(v) {
+    const X = Extrato;
+    if (X.per === 'intervalo' && !Store.faixa) X.per = 'mes';
+    v.append(topo({ titulo: 'Extrato', sub: X.sub(), periodo: X.periodoTxt(), nav: X.per === 'mes' }));
+    v.append(h(`<div id="x-root" class="x-root${X.mdet ? ' mdet' : ''}"><div class="x-ctl no-print">
+        <div class="seg" data-f="dir"><button data-v="entrada">A receber</button><button data-v="saida">A pagar</button></div>
+        <div class="seg" data-f="per"><button data-v="tudo">Tudo</button><button data-v="mes">Mês</button><button data-v="intervalo">Intervalo…</button></div></div>
+      <div id="x-kpis"></div>
+      <div class="x-ms"><section class="card x-lc"><div class="x-lh"><b>Quem ${X.dir === 'saida' ? 'você deve' : 'deve'}</b><span class="x-q">${ico('search')}<input id="x-q" type="search" placeholder="Buscar cliente ou texto…" autocomplete="off" value="${esc(X.q)}"></span></div><div id="x-list"></div></section>
+      <section class="card x-dc" id="x-det"></section></div></div>`));
+    await X.carregarVisao();
+    // No computador o extrato fica sempre à direita: abre o de quem mais deve; no celular, começa pela lista.
+    const d0 = X.vis.devedores.find(d => !d.sem_nome);
+    if (!X.alvo && d0 && matchMedia('(min-width:900px)').matches) X.alvo = d0.tipo === 'contato' ? { tipo: 'contato', id: d0.id } : { tipo: 'avulso', nome: d0.nome };
+    if (X.alvo) await X.gerar();
+    X.paintTudo();
+    bindSeg(v, X, async f => {
+      if (f === 'dir') { X.q = ''; $('#x-q', v).value = ''; X.st = 'aberto'; X.alvo = null; X.res = null; X.mdet = false; return App.refresh(); }
+      if (f === 'per') { if (X.per === 'intervalo') { return Periodo.abrir(() => { X.per = Store.faixa ? 'intervalo' : 'mes'; App.refresh(); }); } if (X.per === 'mes') Store.faixa = null; return App.refresh(); }
+    });
+    $('#x-q', v).oninput = e => { X.q = e.target.value; X.paintLista(); };
+    v.addEventListener('click', async e => {
+      const t = e.target;
+      if (t.closest('[data-per]') && !t.closest('[data-f]')) { return Periodo.abrir(() => { X.per = Store.faixa ? 'intervalo' : 'mes'; App.refresh(); }); }
+      const sh = t.closest('[data-shift]');
+      if (sh) { Store.mes = periodShift('mes', Store.mes, +sh.dataset.shift); return App.refresh(); }
+      const row = t.closest('.x-row'), tx = t.closest('[data-txt]');
+      if (row || tx) {
+        if (row) { const [tp, ...r] = row.dataset.k.split(':'), val = r.join(':'); X.alvo = tp === 'c' ? { tipo: 'contato', id: val } : tp === 'n' ? { tipo: 'avulso', sem_nome: true } : { tipo: 'avulso', nome: val }; }
+        else X.alvo = { tipo: 'texto', q: tx.dataset.txt };
+        X.mdet = true; X.res = null; X.st = 'aberto'; X.paintLista(); X.paintDet(); await X.gerar(); X.paintDet(); return;
+      }
+      if (t.closest('[data-voltar]')) { X.mdet = false; return X.paintDet(); }
+      const st = t.closest('[data-st]'); if (st) { X.st = st.dataset.st; return X.paintDet(); }
+      if (t.closest('[data-ord]')) { X.ord = X.ord === 'venc' ? 'valor' : 'venc'; return X.paintDet(); }
+      if (t.closest('[data-rev]')) return X.revisarModal();
+      if (t.closest('[data-copiar]')) return X.copiar(X.texto(false));
+      if (t.closest('[data-pdf]')) return window.print();
+      if (t.closest('[data-wa]')) return window.open('https://wa.me/' + X.fone(X.res.alvo.telefone) + '?text=' + encodeURIComponent(X.texto(false)), '_blank', 'noopener');
+      if (t.closest('[data-cobrar]')) { const tel = X.res.alvo.telefone, txt = X.texto(true); return tel ? window.open('https://wa.me/' + X.fone(tel) + '?text=' + encodeURIComponent(txt), '_blank', 'noopener') : X.copiar(txt); }
+      if (t.closest('[data-baixa]')) return X.baixaModal();
+    });
+    v.addEventListener('change', e => { const c = e.target.closest('[data-sel]'); if (!c) return; if (c.checked) X.sel.add(c.dataset.sel); else X.sel.delete(c.dataset.sel); X.paintDet(); });
+  }
+});
+</script>

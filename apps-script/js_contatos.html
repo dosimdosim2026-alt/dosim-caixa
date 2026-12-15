@@ -11,7 +11,7 @@ const Contatos = {
       <label>Observação (opcional)<input id="t-obs" maxlength="200" autocomplete="off"></label>
       <div class="two"><label class="chk"><input type="checkbox" id="t-cli"> Cliente</label><label class="chk"><input type="checkbox" id="t-for"> Fornecedor</label></div>
       <div class="seg" data-f="ativo"><button data-v="true">Ativo</button><button data-v="false">Inativo</button></div>
-      <div class="row end">${s.id ? '<button class="btn danger" data-del>Excluir</button>' : ''}<button class="btn primary" data-save>Salvar contato</button></div>`;
+      <div class="row end">${s.id ? '<button class="btn danger" data-del>Excluir</button>' : ''}${s.id && s.cliente ? '<button class="btn" data-extrato>Ver extrato</button>' : ''}<button class="btn primary" data-save>Salvar contato</button></div>`;
     UI.modal(s.id ? 'Editar contato' : 'Novo contato', body, (box, close) => {
       const el = id => $('#' + id, box);
       el('t-nome').value = s.nome; el('t-tel').value = s.telefone; el('t-obs').value = s.obs;
@@ -19,6 +19,7 @@ const Contatos = {
       const done = msg => async () => { close(); UI.toast(msg); await Contatos.reload(); App.refresh(); };
       box.addEventListener('click', async e => {
         const save = e.target.closest('[data-save]'), del = e.target.closest('[data-del]');
+        if (e.target.closest('[data-extrato]')) { close(); Extrato.abrir(s.id); return; }
         if (save) UI.busy(save, async () => {
           await API.call('contatos.save', { id: s.id, ativo: s.ativo, nome: el('t-nome').value, telefone: el('t-tel').value,
             obs: el('t-obs').value, cliente: el('t-cli').checked, fornecedor: el('t-for').checked });

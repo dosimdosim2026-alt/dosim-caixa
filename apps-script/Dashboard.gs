@@ -126,7 +126,19 @@ function dashboardRoutes_() {
         };
       };
 
+      // Período anterior (dia/mês/ano) para a variação dos indicadores; intervalo livre não tem comparação.
+      let anterior = null;
+      if (periodo !== 'intervalo') {
+        const refAnt = periodo === 'dia' ? addDias_(ref, -1)
+          : periodo === 'ano' ? String(Number(ref) - 1)
+          : (function () { const d = new Date(Number(ref.slice(0, 4)), Number(ref.slice(5, 7)) - 2, 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); })();
+        const ant = all.filter(function (r) { return noPeriodo(r, refAnt); });
+        const e = sum(ant, 'entrada', 'pago'), sd = sum(ant, 'saida', 'pago');
+        anterior = { ref: refAnt, entradas: Math.round(e * 100) / 100, saidas: Math.round(sd * 100) / 100, saldo: Math.round((e - sd) * 100) / 100 };
+      }
+
       const out = {
+        anterior: anterior,
         periodo: periodo, ref: faixa ? faixa.de : ref, de: faixa ? faixa.de : undefined, ate: faixa ? faixa.ate : undefined, hoje: hoje,
         contasPagar: radar('saida'), contasReceber: radar('entrada'),
         porContato: porContato, entradas: arred(entradas), saidas: arred(saidas), saldo: arred(entradas - saidas),
