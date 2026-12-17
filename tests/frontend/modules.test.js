@@ -10,7 +10,7 @@ const groups = Object.keys(app.run('App.groups'));
 
 describe('Módulos do app (registro, navegação e ícones)', () => {
   test('todos os módulos esperados estão registrados', () => {
-    assert.deepEqual(mods.map(m => m.id).sort(), ['catalogo', 'categorias', 'config', 'contatos', 'dashboard', 'extrato', 'lancamentos']);
+    assert.deepEqual(mods.map(m => m.id).sort(), ['catalogo', 'categorias', 'config', 'contatos', 'dashboard', 'extrato', 'lancamentos', 'relatorios']);
   });
   test('ids únicos, com rótulo, ordem numérica e função render', () => {
     assert.equal(new Set(mods.map(m => m.id)).size, mods.length);

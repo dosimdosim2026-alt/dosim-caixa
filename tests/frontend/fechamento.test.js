@@ -36,8 +36,8 @@ describe('Janela de baixa (data do pagamento e forma)', () => {
     assert.match(html(item()), /Data do pagamento/); assert.match(html(item()), /Confirmar pagamento/);
     assert.match(html(item({ tipo: 'entrada' })), /Data do recebimento/); assert.match(html(item({ tipo: 'entrada' })), /Confirmar recebimento/);
   });
-  test('a forma atual já vem selecionada (Pix se não houver)', () => {
-    assert.match(html(item()), /value="debito" selected/); assert.match(html(item({ forma: '' })), /value="pix" selected/);
+  test('a forma já informada vem selecionada; sem forma, nada vem marcado', () => {
+    assert.match(html(item()), /value="debito" selected/); assert.ok(!/selected/.test(html(item({ forma: '' })))); assert.match(html(item({ forma: '' })), /<option value="">Selecione…<\/option>/);
   });
   test('mostra o valor e a parcela; descrição é escapada', () => {
     const h = html(item({ parcela: 2, parcelas: 12, descricao: '<script>x</script>' }));

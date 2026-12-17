@@ -1,0 +1,159 @@
+<script>
+/**
+ * Relatórios: Resultado (com comparação), Categorias, A receber/pagar e MEI · RMRB.
+ * Regime de caixa: conta o que está pago, na data em que o dinheiro entrou ou saiu.
+ * MEI: Relatório Mensal de Receitas Brutas (comércio/indústria e serviços, com e sem nota) e o limite anual configurado.
+ */
+const Rel = {
+  tab: 'resultado', per: 'ano', ano: '', comparar: true, mesRmrb: '', d: null, mei: null, rec: null,
+  mesNome: m => { const n = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+m.slice(5, 7) - 1]; return n[0].toUpperCase() + n.slice(1); },
+  /** O que a tela pede ao servidor, conforme o período escolhido. */
+  pedido() {
+    if (this.per === 'mes') return { periodo: 'mes', ref: Store.mes };
+    if (this.per === 'intervalo' && Store.faixa) return { periodo: 'intervalo', de: Store.faixa.de, ate: Store.faixa.ate };
+    return { periodo: 'ano', ref: this.ano };
+  },
+  periodoTxt() { return this.tab === 'mei' || this.per === 'ano' ? this.ano : this.per === 'mes' ? periodoCurto() : (Store.faixa ? periodoCurto() : this.ano); },
+  anterior() { const f = this.d && this.d.faixa; return !f ? '' : this.per === 'ano' ? String(+this.ano - 1) : this.per === 'mes' ? 'mês anterior' : 'período anterior'; },
+  /** Variação em relação ao período anterior: ▲/▼ e cor (subir saída é ruim). */
+  delta(atual, ant, ruimSubir) {
+    if (!this.comparar || !(ant > 0)) return '';
+    const p = Math.round((atual - ant) / ant * 1000) / 10, sobe = p >= 0, bom = ruimSubir ? !sobe : sobe;
+    return `<span class="r-dl ${bom ? 'up' : 'dn'}">${sobe ? '▲' : '▼'} ${Math.abs(p).toLocaleString('pt-BR')}%${this.per === 'ano' ? ' vs ' + this.anterior() : ''}</span>`;
+  },
+  /** Valor curto para o gráfico: 950 · 12,4k · 1,2M. */
+  curto(v) { v = Math.round(v); const f = n => String(n).replace(/\.0$/, '').replace('.', ','); return v >= 1e6 ? f((v / 1e6).toFixed(1)) + 'M' : v >= 1000 ? f((v / 1000).toFixed(v >= 1e5 ? 0 : 1)) + 'k' : String(v); },
+  /** Teto "redondo" do eixo (1, 2, 2,5, 5 × 10ⁿ) para as marcas caírem em valores fáceis de ler. */
+  teto(mx) { const e = Math.pow(10, Math.floor(Math.log10(Math.max(mx, 1)))); return [1, 2, 2.5, 5, 10].map(m => m * e).find(t => t >= mx) || mx; },
+  barras(serie, destaque) {
+    const W = 720, H = 190, L = 44, passo = (W - L) / 12, bw = 18, mx = Math.max(1, ...serie.map(s => Math.max(s.entradas, s.saidas))), top = this.teto(mx);
+    let s = `<svg class="r-bars" viewBox="0 0 ${W} ${H + 36}" role="img" aria-label="Entradas e saídas por mês">`;
+    [0, .5, 1].forEach(f => { const y = H - f * H + 14; s += `<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" class="r-grid"/><text x="${L - 8}" y="${y + 3.5}" text-anchor="end" class="ax">${f ? this.curto(top * f) : '0'}</text>`; });
+    serie.forEach((m, i) => {
+      const x = L + i * passo + (passo - 2 * bw - 6) / 2, he = m.entradas / top * H, hs = m.saidas / top * H, on = destaque && destaque === m.mes, y0 = 14 + H;
+      s += `<rect x="${x}" y="${y0 - he}" width="${bw}" height="${he}" rx="4" class="r-e${on ? ' on' : ''}"><title>${esc(MESES[i])}: entradas ${esc(brl(m.entradas))}</title></rect><rect x="${x + bw + 6}" y="${y0 - hs}" width="${bw}" height="${hs}" rx="4" class="r-s${on ? ' on' : ''}"><title>${esc(MESES[i])}: saídas ${esc(brl(m.saidas))}</title></rect>`;
+      if (m.entradas > 0) s += `<text x="${x + bw / 2}" y="${y0 - he - 4}" text-anchor="middle" class="vl">${this.curto(m.entradas)}</text>`;
+      if (m.saidas > 0) s += `<text x="${x + bw + 6 + bw / 2}" y="${y0 - hs - 4}" text-anchor="middle" class="vl">${this.curto(m.saidas)}</text>`;
+      s += `<text x="${L + i * passo + passo / 2}" y="${y0 + 16}" text-anchor="middle">${MESES[i][0].toUpperCase() + MESES[i].slice(1)}</text>`;
+    });
+    return s + '</svg>';
+  },
+
+  ranking(lista, vazio, n) {
+    if (!lista.length) return `<p class="muted r-vz">${vazio}</p>`;
+    return `<div class="r-rk">${lista.slice(0, n || 99).map(c => `<div class="r"><b>${esc(c.nome)}<small>${String(c.pct).replace('.', ',')}%</small></b><span>${brl(c.valor)}${this.comparar && c.variacao != null ? `<em class="${c.variacao >= 0 ? 'up' : 'dn'}">${c.variacao >= 0 ? '▲' : '▼'} ${Math.abs(c.variacao).toLocaleString('pt-BR')}%</em>` : ''}</span><div class="bb"><i style="width:${Math.max(2, c.pct)}%"></i></div></div>`).join('')}</div>`;
+  },
+
+  resultadoHtml() {
+    const d = this.d, a = d.atual, p = d.anterior, ent = d.cat_entrada, destaque = this.per === 'mes' ? Store.mes : '';
+    const cresceu = ent.filter(c => c.variacao != null && c.variacao > 0).sort((x, y) => y.variacao - x.variacao)[0];
+    return `<div class="r-kp"><div class="card r-k hero"><small>Saldo ${this.per === 'ano' ? 'do ano' : 'do período'}</small><b>${brlM(a.saldo)}</b>${this.delta(a.saldo, p.saldo)}</div>
+      <div class="card r-k"><small>Entradas</small><b>${brlM(a.entradas)}</b>${this.delta(a.entradas, p.entradas)}</div>
+      <div class="card r-k"><small>Saídas</small><b>${brlM(a.saidas)}</b>${this.delta(a.saidas, p.saidas, true)}</div>
+      <div class="card r-k"><small>Ticket médio · ${a.vendas} ${a.vendas === 1 ? 'venda' : 'vendas'}</small><b>${brlM(a.ticket)}</b>${this.delta(a.ticket, p.ticket)}</div></div>
+      <div class="r-row"><div class="card"><div class="r-ct">Entradas × saídas por mês<small>regime de caixa · ${esc(d.ano)}</small></div>${this.barras(d.serie, destaque)}
+        <div class="r-lg"><span><i class="e"></i>Entradas</span><span><i class="s"></i>Saídas</span></div></div>
+        <div class="card"><div class="r-ct">Entradas por categoria<small>% do total</small></div>${this.ranking(ent, 'Sem entradas pagas neste período.', 5)}
+          ${cresceu ? `<div class="r-ins">${ico('chart')}<span><b>${esc(cresceu.nome)}</b> foi a que mais cresceu: +${cresceu.variacao.toLocaleString('pt-BR')}% sobre o período anterior.</span></div>` : ''}</div></div>`;
+  },
+  categoriasHtml() {
+    const d = this.d;
+    return `<div class="r-row eq"><div class="card"><div class="r-ct">Entradas por categoria<small>${brl(d.atual.entradas)}</small></div>${this.ranking(d.cat_entrada, 'Sem entradas pagas neste período.')}</div>
+      <div class="card"><div class="r-ct">Saídas por categoria<small>${brl(d.atual.saidas)}</small></div>${this.ranking(d.cat_saida, 'Sem saídas pagas neste período.')}</div></div>`;
+  },
+  receberHtml() {
+    const bloco = (r, pagar) => { const t = r.totais; return `<div class="card r-k hero big"><small>${pagar ? 'Total a pagar' : 'Total a receber'}</small><b>${brl(t.aberto)}</b>${Extrato.aging(r.aging, t.aberto)}
+      <div class="r-mini"><span>Vencido <b>${brl(t.vencido)}</b></span><span>A vencer <b>${brl(t.a_vencer)}</b></span><span>${r.qtd_devedores} ${pagar ? (r.qtd_devedores === 1 ? 'fornecedor' : 'fornecedores') : (r.qtd_devedores === 1 ? 'cliente' : 'clientes')}</span></div>
+      <button class="btn" data-ext="${pagar ? 'saida' : 'entrada'}">Abrir extrato</button></div>`; };
+    return `<div class="r-row eq">${bloco(this.rec.entrada, false)}${bloco(this.rec.saida, true)}</div>
+      <div class="card"><div class="r-ct">Quem mais deve a você<small>todos os vencimentos</small></div>${this.rec.entrada.devedores.length ? `<div class="r-rk">${this.rec.entrada.devedores.slice(0, 6).map(x => `<div class="r"><b>${esc(x.nome)}<small>${x.qtd} ${x.qtd === 1 ? 'conta' : 'contas'}${x.vencido > 0 ? ' · vencido ' + brl(x.vencido) : ''}</small></b><span>${brl(x.aberto)}</span></div>`).join('')}</div>` : '<p class="muted r-vz">Ninguém deve nada a você agora.</p>'}</div>`;
+  },
+  meiMes() { const m = this.mei.meses; return m.find(x => x.mes === this.mesRmrb) || m[m.length - 1]; },
+  meiHtml() {
+    const r = this.mei, m = this.meiMes();
+    if (!r.ativo) return `<div class="card r-vz big">${ico('receipt')}<p>O Controle MEI está desativado.</p><p class="muted">Ative em Ajustes para classificar as entradas e montar o RMRB.</p><button class="btn primary" data-aj>Abrir Ajustes</button></div>`;
+    const temLim = Number(r.limite) > 0, pct = temLim ? Number(r.pct) || 0 : null, amb = temLim && pct >= 80, vm = temLim && pct > 100;
+    const lim = !temLim ? `<div class="card r-lim"><div class="r-ct">Limite anual de faturamento</div><p class="muted" style="margin-top:10px">Quase lá! Informe o seu limite anual em Ajustes → Controle MEI e o DoSim passa a mostrar quanto do limite você já usou. Faturado no ano: <b>${brl(r.total_ano)}</b></p><button class="btn" data-aj style="margin-top:12px">Informar limite</button></div>`
+      : `<div class="card r-lim"><div class="r-ct">Limite anual de faturamento${amb ? `<span class="r-pill ${vm ? 'rd' : 'am'}">${ico('warn')}${vm ? 'Acima do limite' : 'Atenção · acima de 80%'}</span>` : ''}</div>
+        <div class="r-big"><b>${pct.toLocaleString('pt-BR')}%</b><span>${brl(r.total_ano)} de ${brl(r.limite)}</span></div>
+        <div class="r-track"><div class="r-fill${vm ? ' rd' : ''}" style="width:${Math.min(100, pct)}%"></div><i class="r-mk" style="left:100%"></i></div>
+        <div class="r-lb"><span style="left:80%">80%</span><span style="right:0">Limite</span></div>
+        <div class="r-st"><div><small>${r.restante >= 0 ? 'Ainda cabe no ano' : 'Passou do limite em'}</small><b>${brl(Math.abs(r.restante))}</b></div><div><small>Média por mês</small><b>${brl(r.media_mensal)}</b></div><div><small>Projeção do ano</small><b>${brl(r.projecao)}</b></div></div>
+        <p class="r-note">${ico('warn')}<span>O limite é o que você informou em Ajustes. Ao se aproximar dele, converse com seu contador sobre a mudança de categoria.</span></p></div>`;
+    const linhas = [['Comércio / indústria · <b>sem</b> nota fiscal', m.prod_sem, 'dispensado de emitir'], ['Serviços · <b>sem</b> nota fiscal', m.serv_sem, 'dispensado de emitir'], ['Comércio / indústria · <b>com</b> nota fiscal', m.prod_com, ''], ['Serviços · <b>com</b> nota fiscal', m.serv_com, '']];
+    const rm = `<div class="card r-rmrb"><div class="r-ct">RMRB · ${esc(this.mesNome(m.mes))} de ${esc(this.mei.ano)}<span class="r-bt no-print"><button class="btn sm" data-pdf>${ico('print')}Imprimir</button><button class="btn sm" data-copiar>${ico('copy')}Copiar</button></span></div>
+      <table class="r-tb"><tr><th>Receita bruta do mês</th><th>Valor</th></tr>${linhas.map(l => `<tr><td>${l[0]}${l[2] ? `<small>${l[2]}</small>` : ''}</td><td>${brl(l[1])}</td></tr>`).join('')}
+      ${m.sem_class > 0 ? `<tr class="alerta"><td>Sem classificação<small>entradas lançadas antes do Controle MEI</small></td><td>${brl(m.sem_class)}</td></tr>` : ''}
+      <tr class="tot"><td>Total do mês</td><td>${brl(m.total)}</td></tr></table>
+      <p class="r-note">${m.compras_qtd ? `Notas de compras e de serviços contratados: <b>${m.compras_qtd} ${m.compras_qtd === 1 ? 'nota' : 'notas'} · ${brl(m.compras_valor)}</b>` : 'Nenhuma nota de compra registrada neste mês.'}</p></div>`;
+    const tab = `<div class="card"><div class="r-ct">Mês a mês<small>receita bruta recebida e total acumulado</small></div><div class="r-scroll"><table class="r-tb mini"><tr><th>Mês</th><th>Comércio s/ NF</th><th>Serviços s/ NF</th><th>Comércio c/ NF</th><th>Serviços c/ NF</th><th>Total</th><th>Acumulado</th><th>% limite</th></tr>
+      ${r.meses.filter(x => x.total > 0 || x.mes === m.mes).map(x => `<tr data-mes="${x.mes}" class="${x.mes === m.mes ? 'on' : ''}"><td>${esc(this.mesNome(x.mes))}</td><td>${num(x.prod_sem)}</td><td>${num(x.serv_sem)}</td><td>${num(x.prod_com)}</td><td>${num(x.serv_com)}</td><td>${num(x.total)}</td><td>${num(x.acumulado)}</td><td>${temLim && x.pct != null ? Number(x.pct).toLocaleString('pt-BR') + '%' : '—'}</td></tr>`).join('')}</table></div>
+      <p class="r-note">Toque em um mês para ver o RMRB dele. Fica por sua conta conferir os valores: o DoSim não substitui seu contador.</p></div>`;
+    return `<div class="r-row mei">${lim}${rm}</div>${tab}`;
+  },
+
+  /** Texto do RMRB para copiar. */
+  rmrbTexto() {
+    const m = this.meiMes();
+    return [`RELATÓRIO MENSAL DE RECEITAS BRUTAS — ${this.mesNome(m.mes)} de ${this.mei.ano}`, `${Store.config.empresa || ''}`, '',
+      `Comércio/indústria sem nota fiscal: ${brl(m.prod_sem)}`, `Serviços sem nota fiscal: ${brl(m.serv_sem)}`, `Comércio/indústria com nota fiscal: ${brl(m.prod_com)}`, `Serviços com nota fiscal: ${brl(m.serv_com)}`,
+      ...(m.sem_class > 0 ? [`Sem classificação: ${brl(m.sem_class)}`] : []), `Total do mês: ${brl(m.total)}`].join('\n');
+  },
+  /** CSV da aba atual (separador ; e vírgula decimal, como o Excel em português espera). */
+  csv() {
+    const n = x => String(x).replace('.', ','), q = s => '"' + String(s).replace(/"/g, '""') + '"', L = [];
+    if (this.tab === 'mei' && this.mei) { L.push('Mês;Comércio sem NF;Serviços sem NF;Comércio com NF;Serviços com NF;Sem classificação;Total;Acumulado'); this.mei.meses.forEach(m => L.push([q(this.mesNome(m.mes)), n(m.prod_sem), n(m.serv_sem), n(m.prod_com), n(m.serv_com), n(m.sem_class), n(m.total), n(m.acumulado)].join(';'))); }
+    else if (this.tab === 'categorias' && this.d) { L.push('Tipo;Categoria;Valor;% do total;Período anterior'); [['Entrada', this.d.cat_entrada], ['Saída', this.d.cat_saida]].forEach(([t, ls]) => ls.forEach(c => L.push([t, q(c.nome), n(c.valor), n(c.pct), n(c.anterior)].join(';')))); }
+    else if (this.d) { L.push('Mês;Entradas;Saídas;Saldo'); this.d.serie.forEach(s => L.push([MESES[+s.mes - 1], n(s.entradas), n(s.saidas), n(Math.round((s.entradas - s.saidas) * 100) / 100)].join(';'))); }
+    return L.join('\n');
+  },
+  exportar() {
+    UI.modal('Exportar', `<div class="r-exp" data-noguard><button class="btn" data-x="pdf">${ico('print')}Imprimir ou salvar em PDF</button><button class="btn" data-x="csv" ${this.tab === 'receber' ? 'disabled' : ''}>${ico('chart')}Baixar planilha (CSV)</button><button class="btn" data-x="copy" ${this.tab === 'receber' ? 'disabled' : ''}>${ico('copy')}Copiar tabela</button></div>`,
+      (box, close) => box.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b || b.disabled) return; close();
+        if (b.dataset.x === 'pdf') return window.print();
+        const txt = this.csv();
+        if (b.dataset.x === 'copy') return Extrato.copiar(txt);
+        try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + txt], { type: 'text/csv;charset=utf-8' })); a.download = 'relatorio-' + this.tab + '.csv'; document.body.append(a); a.click(); a.remove(); UI.toast('Planilha gerada'); }
+        catch (er) { Extrato.copiar(txt); } }));
+  }
+};
+const num = x => x ? x.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0,00';
+
+App.register({ id: 'relatorios', group: 'mais', sec: 'operacao', label: 'Relatórios', icon: 'chart', order: 23, hub: 'Análise', desc: 'Resultado, categorias e MEI',
+  async render(v) {
+    const R = Rel, hoje = today();
+    if (!R.ano) R.ano = hoje.slice(0, 4);
+    if (!R.mesRmrb) R.mesRmrb = hoje.slice(0, 7);
+    if (R.per === 'intervalo' && !Store.faixa) R.per = 'ano';
+    const meiTab = R.tab === 'mei', nav = meiTab || R.per !== 'intervalo';
+    v.append(topo({ titulo: 'Relatórios', sub: meiTab ? 'Relatório Mensal de Receitas Brutas e limite do MEI' : 'Análise do período, comparada com o anterior', periodo: R.periodoTxt(), nav }));
+    v.append(h(`<div class="r-wrap"><div class="r-ctl no-print">${meiTab ? '' : `<div class="seg" data-f="per"><button data-v="mes">Mês</button><button data-v="ano">Ano</button><button data-v="intervalo">Intervalo…</button></div>
+        ${R.tab === 'receber' ? '' : `<label class="r-tg"><input type="checkbox" id="r-cmp" ${R.comparar ? 'checked' : ''}><span class="sw"></span>Comparar com o anterior</label>`}`}
+        <button class="btn r-exp-b" data-exportar>${ico('print')}<span>Exportar</span></button></div>
+      <div class="r-tabs no-print" data-f="tab">${[['resultado', 'Resultado'], ['categorias', 'Categorias'], ['receber', 'A receber / pagar'], ['mei', 'MEI · RMRB']].map(t => `<button data-v="${t[0]}" class="${R.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
+      <div id="r-corpo"></div></div>`));
+    const corpo = $('#r-corpo', v);
+    const carrega = async () => {
+      if (R.tab === 'mei') { R.mei = await API.call('relatorios.mei', { ano: R.ano, hoje }); if (!R.mei.meses.some(m => m.mes === R.mesRmrb)) R.mesRmrb = R.ano === hoje.slice(0, 4) ? hoje.slice(0, 7) : R.ano + '-12'; corpo.innerHTML = R.meiHtml(); }
+      else if (R.tab === 'receber') { const [e, s] = await Promise.all([API.call('extrato.visao', { direcao: 'entrada', hoje }), API.call('extrato.visao', { direcao: 'saida', hoje })]); R.rec = { entrada: e, saida: s }; corpo.innerHTML = R.receberHtml(); }
+      else { R.d = await API.call('relatorios.resultado', Object.assign({ hoje }, R.pedido())); corpo.innerHTML = R.tab === 'categorias' ? R.categoriasHtml() : R.resultadoHtml(); }
+    };
+    await carrega();
+    bindSeg(v, R, f => { if (f === 'per' && R.per === 'intervalo') return Periodo.abrir(() => { R.per = Store.faixa ? 'intervalo' : 'ano'; App.refresh(); }); if (f === 'per' && R.per === 'mes') Store.faixa = null; App.refresh(); });
+    v.addEventListener('change', e => { if (e.target.id === 'r-cmp') { R.comparar = e.target.checked; corpo.innerHTML = R.tab === 'categorias' ? R.categoriasHtml() : R.resultadoHtml(); } });
+    v.addEventListener('click', e => {
+      const t = e.target;
+      if (t.closest('[data-per]')) return Periodo.abrir(() => { R.per = Store.faixa ? 'intervalo' : 'mes'; App.refresh(); });
+      const sh = t.closest('[data-shift]');
+      if (sh) { const n = +sh.dataset.shift; if (meiTab || R.per === 'ano') R.ano = String(+R.ano + n); else Store.mes = periodShift('mes', Store.mes, n); return App.refresh(); }
+      const tb = t.closest('.r-tabs button'); if (tb) { R.tab = tb.dataset.v; return App.refresh(); }
+      if (t.closest('[data-exportar]')) return R.exportar();
+      if (t.closest('[data-pdf]')) return window.print();
+      if (t.closest('[data-copiar]')) return Extrato.copiar(R.rmrbTexto());
+      if (t.closest('[data-aj]')) return App.go('config');
+      const ex = t.closest('[data-ext]'); if (ex) { Extrato.dir = ex.dataset.ext; Extrato.alvo = null; Extrato.res = null; Extrato.mdet = false; return App.go('extrato'); }
+      const tr = t.closest('tr[data-mes]'); if (tr) { R.mesRmrb = tr.dataset.mes; corpo.innerHTML = R.meiHtml(); }
+    });
+  }
+});
+</script>

@@ -30,12 +30,17 @@ App.register({ id: 'config', label: 'Ajustes', icon: 'settings', order: 90, sec:
         <small>Cliente (nas entradas) e fornecedor (nas saídas) é obrigatório:</small>
         <div class="seg compact" data-f="contato_regra" style="margin-top:8px"><button data-v="opcional">Nunca</button><button data-v="pendente">Se pendente</button><button data-v="sempre">Sempre</button></div>
         <small>“Se pendente” exige identificar quem deve ou a quem você deve pagar. Vale também ao editar lançamentos antigos.</small></div>
+      <div class="card"><h3>Controle MEI</h3>
+        <small>Se você é MEI, ative: as entradas passam a pedir o tipo (comércio ou serviço) e se houve nota fiscal, para montar o Relatório Mensal de Receitas Brutas.</small>
+        <div class="seg compact" data-f="mei_ativo" style="margin-top:8px"><button data-v="0">Desativado</button><button data-v="1">Ativado</button></div>
+        <label>Limite anual de faturamento (R$)<input id="s-mei" inputmode="decimal" placeholder="Informe o teto vigente" autocomplete="off"></label>
+        <small>Confira o teto atual com a Receita Federal ou com seu contador. Ele só serve para acompanhar o percentual já faturado.</small></div>
       <div class="card" id="bk"><h3>Backup</h3><div id="bk-corpo"><small class="muted">Carregando…</small></div></div>
       <div class="card"><h3>Sobre</h3>
         <button class="btn" data-info style="width:100%;justify-content:space-between">${ico('info')}<span>Sobre o aplicativo</span><small>v${esc(APP_INFO.versao)}</small></button></div>
       </div>`;
 
-    const f = { 's-emp': 'empresa', 's-slg': 'slogan', 's-logo': 'logo', 's-pri': 'primary', 's-acc': 'accent', 's-dan': 'danger', 's-rad': 'radius' };
+    const f = { 's-emp': 'empresa', 's-slg': 'slogan', 's-logo': 'logo', 's-pri': 'primary', 's-acc': 'accent', 's-dan': 'danger', 's-rad': 'radius', 's-mei': 'mei_limite' };
     const menu = $('.menu', v), menuBtn = $('[data-menu]', v);
     const closeMenu = () => { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); };
 

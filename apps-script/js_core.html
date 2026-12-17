@@ -69,7 +69,7 @@ function periodLabel(periodo, ref) {
 /** Conteúdo da janela "dar baixa": a data em que o dinheiro realmente saiu/entrou e a forma usada. */
 function baixaHtml(item, hoje) {
   const pagar = item.tipo === 'saida';
-  const formas = FORMAS.map(f => `<option value="${f[0]}" ${f[0] === (item.forma || 'pix') ? 'selected' : ''}>${f[1]}</option>`).join('');
+  const formas = '<option value="">Selecione…</option>' + FORMAS.map(f => `<option value="${f[0]}" ${f[0] === item.forma ? 'selected' : ''}>${f[1]}</option>`).join('');
   return `<p style="margin-bottom:14px"><b>${esc(item.descricao || item.categoria || 'Conta')}</b><br><small class="muted">${brl(item.valor)}${item.parcelas ? ` · parcela ${item.parcela}/${item.parcelas}` : ''}</small></p>
     <label>${pagar ? 'Data do pagamento' : 'Data do recebimento'}<input id="b-data" type="date" value="${hoje}" max="${hoje}"></label>
     <label>${pagar ? 'Forma de pagamento' : 'Forma de recebimento'}<select id="b-forma">${formas}</select></label>
@@ -110,6 +110,7 @@ const ICONS = {  // Tabler Icons (outline, MIT) — um único estilo de traço e
   settings:'<path d="M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /> <path d="M4 6l8 0" /> <path d="M16 6l4 0" /> <path d="M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /> <path d="M4 12l2 0" /> <path d="M10 12l10 0" /> <path d="M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /> <path d="M4 18l11 0" /> <path d="M19 18l1 0" />',
   back:'<path d="M5 12l14 0" /> <path d="M5 12l6 6" /> <path d="M5 12l6 -6" />',
   checks:'<path d="M7 12l5 5l10 -10" /> <path d="M2 12l5 5m5 -5l5 -5" />',
+  warn:'<path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /> <path d="M12 8v4" /> <path d="M12 16h.01" />',
   plus:'<path d="M12 5l0 14" /> <path d="M5 12l14 0" />',
   up:'<path d="M17 7l-10 10" /> <path d="M8 7l9 0l0 9" />',
   down:'<path d="M17 7l-10 10" /> <path d="M16 17l-9 0l0 -9" />',
@@ -384,8 +385,8 @@ const ATALHOS = [
 
 const App = {
   mods: [],
-  groups: { cadastros: { label: 'Cadastros', icon: 'grid' } }, // no celular, módulos do mesmo grupo dividem uma aba
-  /** register({ id, label, icon, order, group?, render(containerEl) }) */
+  groups: { mais: { label: 'Mais', icon: 'dots' } }, // no celular, o grupo vira uma aba que abre a tela de atalhos (hub); cada atalho abre a própria página
+  /** register({ id, label, icon, order, group?, sec?, hub?, desc?, render(containerEl) }) — hub: título da seção na tela de atalhos; desc: linha de apoio do atalho */
   register(m) { this.mods.push(m); this.mods.sort((a, b) => (a.order || 50) - (b.order || 50)); },
   /** Seção do menu lateral: módulo com `sec` usa ela; com `group` usa o nome do grupo; sem nada é Operação. */
   secao(m) {
@@ -412,7 +413,7 @@ const App = {
       if (!m.group) return btn(m);
       if (seen[m.group]) return ''; seen[m.group] = 1;
       const g = this.groups[m.group];
-      return `<button class="nav" data-id="${m.id}" data-group="${m.group}">${ico(g.icon)}<span>${esc(g.label)}</span></button>`;
+      return `<button class="nav" data-id="${m.group}" data-group="${m.group}">${ico(g.icon)}<span>${esc(g.label)}</span></button>`;
     }).join('');
     $('#app').innerHTML = `
       <aside class="side"><div class="brand"><div class="ring"><div class="logo"></div></div><span class="brand-name"></span><small class="brand-sub"></small></div>
@@ -432,6 +433,15 @@ const App = {
       const nv = e.target.closest('[data-new]'); if (nv) Lanc.form(nv.dataset.new ? { tipo: nv.dataset.new } : undefined);   // data-new="entrada|saida": já abre no tipo pedido
     };
   },
+  /** Tela de atalhos de um grupo ("Mais"): só o que não cabe na barra, em seções, cada atalho abre a própria página. */
+  hubHtml(gid) {
+    const sec = {}, ordem = [];
+    this.mods.filter(m => m.group === gid).forEach(m => { const t = m.hub || this.secao(m).t; if (!sec[t]) { sec[t] = []; ordem.push(t); } sec[t].push(m); });
+    ordem.sort((a, b) => (a === 'Cadastros' ? -1 : 0) - (b === 'Cadastros' ? -1 : 0));   // cadastros primeiro
+    return `<div class="hub"><h2 class="hub-h">${esc(this.groups[gid].label)}</h2>${ordem.map(t => `<div class="hub-t">${esc(t)}</div><div class="hub-g">${sec[t].map(m =>
+      `<button class="hub-i" data-go="${m.id}"><span class="hub-ic">${ico(m.icon)}</span><b>${esc(m.label)}</b>${m.desc ? `<small>${esc(m.desc)}</small>` : ''}</button>`).join('')}</div>`).join('')}</div>`;
+  },
+  hub(v, gid) { v.append(h(this.hubHtml(gid))); },
   /** Módulo com alterações pendentes define App.leaveGuard (async, true = pode sair). */
   leaveGuard: null,
   async go(id, opt) {
@@ -439,7 +449,7 @@ const App = {
       const ok = await this.leaveGuard(); if (!ok) return false;
       this.leaveGuard = null; window.onbeforeunload = null;
     }
-    const prev = this.cur; this.cur = this.mods.find(m => m.id === id);
+    const prev = this.cur; this.cur = this.mods.find(m => m.id === id) || (this.groups[id] ? { id, group: id, hub: true, label: this.groups[id].label, refreshable: false, render: v => this.hub(v, id) } : null);
     if (prev && prev.id !== id && !(opt && opt.push === false)) Nav.push({ tab: id });   // trocar de tela = um passo para o voltar
     Theme.apply(Store.config); // descarta prévias de tema não salvas
     $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.id === id || (!!n.dataset.group && n.dataset.group === this.cur.group)));
@@ -448,10 +458,9 @@ const App = {
     const sk = h('<div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>'), nativo = Element.prototype.append;
     v.append = (...ns) => { if (sk.parentNode === v) ns.forEach(n => v.insertBefore(typeof n === 'string' ? document.createTextNode(n) : n, sk)); else nativo.apply(v, ns); };   // o que chega entra antes do esqueleto
     nativo.call(v, sk);
-    if (this.cur.group) v.append(h(`<div class="seg subnav">${this.mods.filter(m => m.group === this.cur.group).map(m =>
-      `<button data-go="${m.id}" class="${m.id === id ? 'on' : ''}">${esc(m.label)}</button>`).join('')}</div>`));
+    if (this.cur.group && !this.cur.hub) v.append(h(`<button class="mback" data-go="${this.cur.group}">${ico('back')}<span>${esc(this.groups[this.cur.group].label)}</span></button>`));   // celular: volta para a tela de atalhos
     try { await this.cur.render(v); }
-    catch (e) { v.append(h(`<div class="empty">Não foi possível carregar. ${esc(e.message)}<br><small>Se o erro persistir, abra Ajustes › Sobre o aplicativo e confira as versões.</small></div>`)); }
+    catch (e) { v.append(h(`<div class="empty">Ops, não conseguimos abrir esta tela agora.<br><small>Seus dados estão seguros. Toque em “Tentar de novo”; se continuar, abra Ajustes › Sobre o aplicativo e confira as versões.<br><span class="muted">Detalhe técnico: ${esc(e.message)}</span></small><br><button class="btn" data-retry style="margin-top:12px">Tentar de novo</button></div>`)); const rt = v.querySelector('[data-retry]'); if (rt) rt.onclick = () => this.go(id); }
     sk.remove(); delete v.append; v.classList.remove('busy');
   },
   refresh() { return this.cur && this.cur.refreshable === false ? Promise.resolve() : this.go(this.cur.id); }, // refreshable:false = não recarrega (evita perder edições)

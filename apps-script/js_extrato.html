@@ -141,13 +141,14 @@ const Extrato = {
   },
   baixaModal() {
     const n = this.escolhidas(), pagar = this.dir === 'saida', hoje = today();
-    const formas = FORMAS.map(f => `<option value="${f[0]}" ${f[0] === 'pix' ? 'selected' : ''}>${f[1]}</option>`).join('');
+    const formas = '<option value="">Selecione…</option>' + FORMAS.map(f => `<option value="${f[0]}">${f[1]}</option>`).join('');
     UI.modal(pagar ? 'Marcar como pago' : 'Marcar como recebido', `<p style="margin-bottom:14px"><b>${n.length} ${n.length === 1 ? 'conta' : 'contas'} · ${brl(this.soma(n))}</b><br><small class="muted">${esc(this.res.alvo.nome)}</small></p>
       <label>${pagar ? 'Data do pagamento' : 'Data do recebimento'}<input id="xb-data" type="date" value="${hoje}" max="${hoje}"></label>
       <label>${pagar ? 'Forma de pagamento' : 'Forma de recebimento'}<select id="xb-forma">${formas}</select></label>
       <div class="row end"><button class="btn primary" data-ok>${pagar ? 'Confirmar pagamento' : 'Confirmar recebimento'}</button></div>`,
       (box, close) => box.addEventListener('click', e => { const b = e.target.closest('[data-ok]'); if (!b) return;
         const data = $('#xb-data', box).value; if (!dataOk(data)) return UI.toast('Informe uma data válida.', true);
+        if (!$('#xb-forma', box).value) return UI.toast('Selecione a forma de ' + (pagar ? 'pagamento.' : 'recebimento.'), true);
         UI.busy(b, async () => { await API.call('extrato.receber', { ids: [].concat(...n.map(l => l.ids)), data_pagamento: data, forma: $('#xb-forma', box).value, direcao: this.dir, hoje });
           close(); UI.toast(pagar ? 'Pagamento registrado' : 'Recebimento registrado'); await this.recarregar(); }, 'Registrando…'); }));
   },

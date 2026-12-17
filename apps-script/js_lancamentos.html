@@ -3,6 +3,27 @@
 const rotSituacao = tipo => tipo === 'entrada' ? { pago: 'Recebido', aberto: 'A receber', chipPago: 'Recebidas' }
   : tipo === 'saida' ? { pago: 'Pago', aberto: 'A pagar', chipPago: 'Pagas' } : { pago: 'Concluído', aberto: 'Em aberto', chipPago: 'Concluídas' };
 const diaCurto = iso => { const d = new Date(iso + 'T12:00:00'); return isNaN(d) ? esc(iso) : d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '') + ', ' + fmtDate(iso); };
+const meiOn = () => Store.config.mei_ativo === '1';
+/** Opção neutra de todo campo de escolha: nada vem marcado, quem lança precisa escolher (evita salvar por engano). */
+const SELECIONE = '<option value="">Selecione…</option>';
+/** Campos do RMRB: nas entradas, tipo de receita e nota fiscal são obrigatórios (com o controle MEI ligado); nas saídas, tudo opcional. */
+const meiHtml = pre => `<div id="${pre}-mei" hidden><div class="two"><label><span id="${pre}-nat-l"></span><select id="${pre}-nat"></select></label>
+  <label id="${pre}-nf-w"><span>Emitiu nota fiscal?</span><select id="${pre}-nf"><option value="nao" selected>Não</option><option value="sim">Sim</option></select></label></div>
+  <label id="${pre}-nfn-w"><span>Número da nota fiscal (opcional)</span><input id="${pre}-nfn" maxlength="30" autocomplete="off"></label></div>`;
+const meiPinta = (box, pre, ent) => {
+  const el = id => $('#' + pre + '-' + id, box); $('#' + pre + '-mei', box).hidden = !meiOn();
+  const v = el('nat').value; el('nat-l').textContent = ent ? 'Tipo de receita' : 'Natureza da compra (opcional)';
+  el('nat').innerHTML = `<option value="">${ent ? 'Selecione…' : 'Não informar'}</option><option value="produto">${ent ? 'Comércio / indústria (produto)' : 'Produto'}</option><option value="servico">Serviço</option>`; el('nat').value = v;
+  $('.two', $('#' + pre + '-mei', box)).style.gridTemplateColumns = ent ? '' : '1fr';
+  el('nf-w').hidden = !ent;
+};
+const meiLer = (box, pre, ent, r) => { const el = id => $('#' + pre + '-' + id, box); return meiOn() ? { natureza: el('nat').value, nf: ent ? (el('nfn').value.trim() ? 'sim' : el('nf').value) : '', nf_numero: el('nfn').value.trim() } : { natureza: r.natureza || '', nf: r.nf || '', nf_numero: r.nf_numero || '' }; };
+const meiExige = (box, pre, ent) => {
+  if (!meiOn() || !ent) return; const el = id => $('#' + pre + '-' + id, box);
+  if (!el('nat').value) throw new Error('Informe se a entrada é de comércio (produto) ou de serviço.');
+  if (!el('nf').value) throw new Error('Informe se foi emitida nota fiscal.');
+};
+const meiPreenche = (box, pre, r) => { const el = id => $('#' + pre + '-' + id, box); el('nat').value = r.natureza || ''; el('nf').value = r.nf || 'nao'; el('nfn').value = r.nf_numero || ''; };
 const temEntrega = r => Number(r.taxa) > 0 || !!r.venda_id;
 /** Dias que o lançamento está esperando (desde a data da venda/compra até hoje; nunca negativo). */
 function diasEspera(iso, hoje) {
@@ -75,6 +96,27 @@ function lancGrupos(rows) {
   out.forEach(g => g.totais = lancTotais(g.itens));
   return out;
 }
+/** Agrupar por: Data (padrão, com subtotal do dia), Cliente, Produto, Status ou Categoria. Cada grupo traz a quantidade e o saldo; a situação de cada lançamento segue visível na própria linha. */
+const AGRUPAR = [['data', 'Data'], ['cliente', 'Cliente'], ['produto', 'Produto'], ['status', 'Status'], ['categoria', 'Categoria']];
+const STATUS_GRUPOS = [['vencido', 'Vencidos'], ['prox', 'Vencem em 7 dias'], ['avencer', 'A vencer'], ['pago', 'Pagos / recebidos']];
+function lancStatusGrupo(r, hoje) {
+  if (r.status !== 'pendente') return 'pago';
+  const d = vencInfo(r.vencimento || r.data, hoje).dias;
+  return d < 0 ? 'vencido' : d <= 7 ? 'prox' : 'avencer';
+}
+function lancGruposPor(rows, por, hoje) {
+  const mapa = new Map(), chave = r => {
+    if (por === 'cliente') { const n = String(r.contato_nome || '').trim(); return [norm(n), n || 'Sem cliente']; }
+    if (por === 'produto') { const n = String(r.descricao || '').trim() || catOf(r.categoria_id).nome; return [norm(n), n]; }
+    if (por === 'categoria') return [r.categoria_id || '', catOf(r.categoria_id).nome];
+    const k = lancStatusGrupo(r, hoje); return [k, STATUS_GRUPOS.find(x => x[0] === k)[1]];
+  };
+  rows.forEach(r => { const [k, label] = chave(r); if (!mapa.has(k)) mapa.set(k, { k, label, itens: [] }); mapa.get(k).itens.push(r); });
+  const gs = [...mapa.values()]; gs.forEach(g => { g.totais = lancTotais(g.itens); });
+  if (por === 'status') return STATUS_GRUPOS.map(x => gs.find(g => g.k === x[0])).filter(Boolean);
+  const peso = g => g.totais.entradas + g.totais.saidas;   // maiores primeiro; "sem cliente" por último
+  return gs.sort((a, b) => (a.k === '') - (b.k === '') || peso(b) - peso(a) || a.label.localeCompare(b.label, 'pt-BR'));
+}
 /** Subtotal do dia: em "Tudo" conta só o realizado (recebido/pago); dia só com contas em aberto devolve null. Com filtro de situação, soma o que está listado. */
 function lancDiaTotais(g, situacao) {
   if (situacao) return g.totais;
@@ -111,8 +153,8 @@ function lancPedidos(rows) {
 function vendaForm(rows, inicial) {
   rows = rows || [];
   const f0 = rows[0] || {}, edit = rows.length > 0;
-  const s = Object.assign({ data: today(), status: '', forma: 'pix', categoria_id: '', contato_id: '', contato_nome: '', vencimento: '', data_pagamento: '', entrega: 0 }, inicial || {},
-    edit ? { data: f0.data, status: f0.status, forma: f0.forma, categoria_id: f0.categoria_id, contato_id: f0.contato_id, contato_nome: f0.contato_nome, vencimento: f0.vencimento || '', data_pagamento: f0.data_pagamento || '',
+  const s = Object.assign({ data: today(), status: '', forma: '', categoria_id: '', contato_id: '', contato_nome: '', vencimento: '', data_pagamento: '', entrega: 0, natureza: '', nf: '', nf_numero: '' }, inicial || {},
+    edit ? { data: f0.data, status: f0.status, forma: f0.forma, categoria_id: f0.categoria_id, contato_id: f0.contato_id, contato_nome: f0.contato_nome, vencimento: f0.vencimento || '', data_pagamento: f0.data_pagamento || '', natureza: f0.natureza || '', nf: f0.nf || '', nf_numero: f0.nf_numero || '',
       entrega: rows.reduce((t, r) => t + Number(r.taxa || 0), 0), pedido_id: f0.pedido_id, pedido_num: f0.pedido_num } : {});
   s.itens = edit ? rows.map(r => ({ id: r.id, item_id: r.item_id || '', descricao: r.descricao, quantidade: r.quantidade || 1, valor_unit: r.valor_unit || Number(r.valor) / (Number(r.quantidade) || 1) }))
     : [{ item_id: '', descricao: '', quantidade: 1, valor_unit: '' }];
@@ -132,17 +174,20 @@ function vendaForm(rows, inicial) {
     <label id="v-entv-w" hidden>Taxa de entrega<input id="v-entv" inputmode="numeric" data-money placeholder="R$ 0,00" autocomplete="off"></label>
     <div class="tot-venda" id="v-tot"></div>
     <div class="two"><label>Data da venda<input id="v-data" type="date"></label><label>Categoria<select id="v-cat"></select></label></div>
-    <label>Forma de recebimento<select id="v-forma">${FORMAS.map(f => `<option value="${f[0]}">${f[1]}</option>`).join('')}</select></label>
+    <label>Forma de recebimento<select id="v-forma">${SELECIONE}${FORMAS.map(f => `<option value="${f[0]}">${f[1]}</option>`).join('')}</select></label>
+    ${meiHtml('v')}
     <div class="seg" id="v-status-w" data-f="status"><button data-v="pago">${rotSituacao('entrada').pago}</button><button data-v="pendente">${rotSituacao('entrada').aberto}</button></div>
     <label id="v-venc-w" hidden>Vencimento<input id="v-venc" type="date"></label>
     <label id="v-pgto-w" hidden>Data do recebimento<input id="v-pgto" type="date"></label>
     <div class="row end" style="flex-wrap:wrap">${edit ? '<button class="btn danger" data-del>Excluir venda</button>' : ''}${edit ? '' : '<button class="btn" data-simples>Parcelar</button>'}<button class="btn primary" data-save>Salvar venda</button></div>`;
   UI.modal(edit ? 'Editar venda' : 'Nova venda', body, (box, close) => {
     const el = id => $('#' + id, box), val = () => ({ itens: s.itens, entrega: el('v-entrega').checked ? parseMoney(el('v-entv').value) : 0 });
-    el('v-data').value = s.data; el('v-forma').value = s.forma || 'pix'; el('v-venc').value = s.vencimento; el('v-pgto').value = s.data_pagamento; el('v-cnome').value = s.contato_nome;
+    el('v-data').value = s.data; el('v-forma').value = s.forma || ''; el('v-venc').value = s.vencimento; el('v-pgto').value = s.data_pagamento; el('v-cnome').value = s.contato_nome;
     if (s.entrega > 0) { el('v-entrega').checked = true; el('v-entv').value = moneyFmt(s.entrega); }
-    el('v-cat').innerHTML = Store.categorias.filter(c => c.tipo === 'entrada' && c.ativo !== false && (c.nome !== 'Taxa de entrega' || c.id === s.categoria_id)).map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
+    el('v-cat').innerHTML = SELECIONE + Store.categorias.filter(c => c.tipo === 'entrada' && c.ativo !== false && (c.nome !== 'Taxa de entrega' || c.id === s.categoria_id)).map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
     if (s.categoria_id) el('v-cat').value = s.categoria_id;
+    meiPinta(box, 'v', true); meiPreenche(box, 'v', s); meiPinta(box, 'v', true);
+    box.addEventListener('input', e => { if (e.target.id === 'v-nfn' && e.target.value.trim()) $('#v-nf', box).value = 'sim'; });
     const fillContatos = () => {
       el('v-cont-l').textContent = 'Cliente' + (exigido() ? '' : ' (opcional)');
       el('v-cont').innerHTML = `<option value="">${exigido() ? 'Selecione…' : 'Não informar'}</option>` + clientes().map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('') + `<option value="${OUTRO}">Outro (digitar manualmente)</option>`;
@@ -208,6 +253,9 @@ function vendaForm(rows, inicial) {
         UI.busy(del, async () => { await API.call('lancamentos.remove_pedido', { pedido_id: s.pedido_id }); close(); UI.toast('Venda excluída'); App.refresh(); }, 'Excluindo…');
       if (save) UI.busy(save, async () => {
         if (!s.status) { const w = el('v-status-w'); w.classList.add('need'); w.scrollIntoView({ block: 'center', behavior: 'smooth' }); throw new Error(`Selecione se está ${rotSituacao('entrada').pago} ou ${rotSituacao('entrada').aberto}.`); }
+        if (!el('v-cat').value) throw new Error('Selecione a categoria.');
+        if (!el('v-forma').value && !(edit && !f0.forma)) throw new Error('Selecione a forma de recebimento.');
+        meiExige(box, 'v', true);
         let contato_id = '', contato_nome = '', salvarC = false;
         if (csel === OUTRO) {
           contato_nome = el('v-cnome').value.trim();
@@ -240,7 +288,7 @@ function vendaForm(rows, inicial) {
         if (el('v-entrega').checked && !(entrega > 0)) throw new Error('Informe o valor da taxa de entrega.');
         await API.call('lancamentos.save_pedido', { tipo: 'entrada', pedido_id: s.pedido_id, itens, status: s.status, forma: el('v-forma').value, data: el('v-data').value,
           vencimento: s.status === 'pendente' ? el('v-venc').value : '', data_pagamento: s.status === 'pago' ? el('v-pgto').value : '', categoria_id: el('v-cat').value,
-          contato_id, contato_nome, salvar_contato: salvarC, entrega_valor: entrega || '' });
+          contato_id, contato_nome, salvar_contato: salvarC, entrega_valor: entrega || '', natureza: meiLer(box, 'v', true, s).natureza, nf: meiLer(box, 'v', true, s).nf, nf_numero: meiLer(box, 'v', true, s).nf_numero });
         const recarga = recarregar({ categorias: !!entrega, catalogo: salvarCat, contatos: salvarC });   // em paralelo e sem segurar a tela
         close(); UI.toast(`Venda salva · ${itens.length} produto${itens.length > 1 ? 's' : ''}`); recarga.then(() => App.refresh());
       });
@@ -277,7 +325,7 @@ const Lanc = {
       ed.onclick = () => { close(); Lanc.editar(row, pool); };
     });
   },
-  tipo: '', situacao: '', busca: '', soEntregas: false, fCats: [], fFormas: [],
+  tipo: '', situacao: '', busca: '', agrupar: 'data', soEntregas: false, fCats: [], fFormas: [],
   /** Dar baixa: pergunta a data do pagamento (dia em que o dinheiro saiu/entrou) e a forma usada. */
   baixa(item) {
     const pagar = item.tipo === 'saida';
@@ -287,6 +335,7 @@ const Lanc = {
         UI.busy(b, async () => {
           const data = $('#b-data', box).value;
           if (!data) throw new Error('Informe a data do ' + (pagar ? 'pagamento.' : 'recebimento.'));
+          if (!$('#b-forma', box).value) throw new Error('Selecione a forma de ' + (pagar ? 'pagamento.' : 'recebimento.'));
           await API.call('lancamentos.baixa', { id: item.id, data_pagamento: data, forma: $('#b-forma', box).value, hoje: today() });
           close(); UI.toast(pagar ? 'Pagamento registrado' : 'Recebimento registrado'); App.refresh();
         });
@@ -294,8 +343,8 @@ const Lanc = {
     });
   },
   form(item) {
-    const s = Object.assign({ tipo: 'saida', data: today(), status: '', valor: '', descricao: '', categoria_id: '', forma: 'pix', item_id: '', contato_id: '', contato_nome: '',
-      vencimento: '', data_pagamento: '', parcelado: false, nparc: 3, primeira_paga: false }, item || {});
+    const s = Object.assign({ tipo: '', data: today(), status: '', valor: '', descricao: '', categoria_id: '', forma: '', item_id: '', contato_id: '', contato_nome: '',
+      vencimento: '', data_pagamento: '', parcelado: false, nparc: '', primeira_paga: false, natureza: '', nf: '', nf_numero: '' }, item || {});
     const original = s.descricao, originalContato = s.contato_nome, originalStatus = s.status, OUTRO = '__outro';
     const regra = Store.config.contato_regra || 'opcional';
     const papel = () => s.tipo === 'entrada' ? 'cliente' : 'fornecedor';
@@ -307,12 +356,13 @@ const Lanc = {
     if (s.id && !Store.contatos.some(c => c.id === s.contato_id)) { const m = Store.contatos.find(c => norm(c.nome) === norm(s.contato_nome)); s.contato_id = m ? m.id : ''; }
     let sel = s.item_id || (s.descricao ? OUTRO : (itens().length ? '' : OUTRO)), csel = s.contato_id || (s.contato_nome ? OUTRO : ''), lastAuto = '';
 
-    const formaOpts = FORMAS.map(f => `<option value="${f[0]}">${f[1]}</option>`).join('') + (s.id && !s.forma ? '<option value="">Não informado</option>' : '');
-    const nparcOpts = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18, 24, 36, 48, 60].map(n => `<option value="${n}">${n}x</option>`).join('');
+    const formaOpts = (s.id && !s.forma ? '<option value="">Não informado</option>' : SELECIONE) + FORMAS.map(f => `<option value="${f[0]}">${f[1]}</option>`).join('');
+    const nparcOpts = SELECIONE + [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18, 24, 36, 48, 60].map(n => `<option value="${n}">${n}x</option>`).join('');
     const ehParcela = !!(s.id && s.parcelas);
     const body = `
       ${ehParcela ? `<p class="muted" style="margin:-4px 0 12px">Parcela ${s.parcela} de ${s.parcelas} · editar altera só esta parcela.</p>` : ''}
       <div class="seg" data-f="tipo"><button data-v="entrada">Entrada</button><button data-v="saida">Saída</button></div>
+      <div id="f-rest" ${s.tipo ? '' : 'hidden'}>
       <label><span id="f-valor-l">Valor</span><input id="f-valor" inputmode="numeric" data-money placeholder="R$ 0,00" autocomplete="off"></label>
       <label><span id="f-item-l"></span><select id="f-item"></select></label>
       <label id="f-man-w" hidden><span id="f-desc-l">Descrição</span><input id="f-desc" maxlength="200" autocomplete="off"></label>
@@ -321,6 +371,7 @@ const Lanc = {
       <div class="two"><label><span id="f-data-l">Data do lançamento</span><input id="f-data" type="date"></label><label>Categoria<select id="f-cat"></select></label></div>
       <label id="f-venc-w" hidden><span id="f-venc-l">Vencimento</span><input id="f-venc" type="date"></label>
       <label id="f-pgto-w" hidden><span id="f-pgto-l">Data do pagamento</span><input id="f-pgto" type="date"></label>
+      ${meiHtml('f')}
       ${s.id ? '' : `<label class="chk"><input type="checkbox" id="f-parcelado"> Parcelar (gera as parcelas automaticamente)</label>
       <div id="f-parc-box" hidden>
         <label>Número de parcelas<select id="f-nparc">${nparcOpts}</select></label>
@@ -331,7 +382,7 @@ const Lanc = {
       <label id="f-entv-w" hidden>Taxa de entrega<input id="f-entv" inputmode="numeric" data-money placeholder="R$ 0,00" autocomplete="off"></label>` : ''}
       <label><span id="f-forma-l"></span><select id="f-forma">${formaOpts}</select></label>
       <div class="seg" id="f-status-w" data-f="status"><button data-v="pago">${rotSituacao(s.tipo).pago}</button><button data-v="pendente">${rotSituacao(s.tipo).aberto}</button></div>
-      <div class="row end" style="flex-wrap:wrap">${s.id ? '<button class="btn danger" data-del>Excluir' + (ehParcela ? ' esta parcela' : '') + '</button>' : ''}${ehParcela && s.grupo_id ? '<button class="btn danger" data-delgrp>Excluir parcelas pendentes</button>' : ''}<button class="btn primary" data-save>Salvar lançamento</button></div>`;
+      <div class="row end" style="flex-wrap:wrap">${s.id ? '<button class="btn danger" data-del>Excluir' + (ehParcela ? ' esta parcela' : '') + '</button>' : ''}${ehParcela && s.grupo_id ? '<button class="btn danger" data-delgrp>Excluir parcelas pendentes</button>' : ''}<button class="btn primary" data-save>Salvar lançamento</button></div></div>`;
 
     UI.modal(s.id ? 'Editar lançamento' : 'Novo lançamento', body, (box, close) => {
       const el = id => $('#' + id, box), ent = () => s.tipo === 'entrada';
@@ -339,12 +390,13 @@ const Lanc = {
       el('f-venc').value = s.vencimento || ''; el('f-pgto').value = s.data_pagamento || ''; el('f-pgto').max = today();
       let pgtoManual = !!s.data_pagamento || !!(s.id && originalStatus === 'pendente');   // 1ª vez: acompanha a data do lançamento
       if (el('f-nparc')) el('f-nparc').value = String(s.nparc);
+      meiPreenche(box, 'f', s);
       if (el('f-entrega') && s.taxa > 0) { el('f-entrega').checked = true; el('f-entv').value = moneyFmt(s.taxa); }   // editar venda que tem taxa
 
       const fillCats = () => {
         const opts = Store.categorias.filter(c => c.tipo === s.tipo && (c.ativo || c.id === s.categoria_id));
-        if (!opts.some(c => c.id === s.categoria_id)) s.categoria_id = opts[0] ? opts[0].id : '';
-        el('f-cat').innerHTML = opts.length ? opts.map(c => `<option value="${c.id}" ${c.id === s.categoria_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')
+        if (!opts.some(c => c.id === s.categoria_id)) s.categoria_id = '';
+        el('f-cat').innerHTML = opts.length ? SELECIONE + opts.map(c => `<option value="${c.id}" ${c.id === s.categoria_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')
           : '<option value="">Cadastre uma categoria</option>';
       };
       const fillItens = () => {
@@ -365,6 +417,7 @@ const Lanc = {
         el('f-cnome-l').textContent = 'Nome do ' + papel();
         el('f-data-l').textContent = ent() ? 'Data da venda' : 'Data da compra';
         el('f-forma-l').textContent = ent() ? 'Forma de recebimento' : 'Forma de pagamento';
+        meiPinta(box, 'f', ent());
         const rs = rotSituacao(s.tipo); $$('#f-status-w button', box).forEach(b => b.textContent = b.dataset.v === 'pago' ? rs.pago : rs.aberto);
       };
 
@@ -393,6 +446,7 @@ const Lanc = {
         if (!el('f-parc-prev')) return;
         const total = parseMoney(el('f-valor').value), n = +el('f-nparc').value, v1 = el('f-venc').value;
         if (!on) { el('f-parc-prev').textContent = ''; return; }
+        if (!(n > 1)) { el('f-parc-prev').textContent = 'Escolha o número de parcelas para ver o resumo.'; return; }
         if (!(total > 0) || !v1) { el('f-parc-prev').textContent = 'Informe o valor total e o vencimento da 1ª parcela para ver as parcelas.'; return; }
         const ps = splitParcelas(total, n);
         el('f-parc-prev').textContent = (ps[0] === ps[n - 1] ? `${n}x de ${brl(ps[0])}` : `${n - 1}x de ${brl(ps[0])} + 1x de ${brl(ps[n - 1])}`)
@@ -401,6 +455,7 @@ const Lanc = {
 
       repaintSeg = bindSeg(box, s, f => {
         if (f === 'tipo') {
+          el('f-rest').hidden = false;
           if (s.tipo === 'entrada' && !s.id && !s._simples) { const ini = { data: el('f-data').value, forma: el('f-forma').value }; close(); vendaForm([], ini); return; }   // venda nova = produtos + quantidade
           s.item_id = ''; el('f-desc').value = ''; sel = itens().length ? '' : OUTRO; lastAuto = '';
           s.contato_id = ''; csel = ''; el('f-cnome').value = '';
@@ -419,6 +474,7 @@ const Lanc = {
       ['input', 'change'].forEach(t => box.addEventListener(t, e => {
         if (['f-valor', 'f-venc', 'f-nparc'].includes(e.target.id)) parcelas();
         if (e.target.id === 'f-pgto') pgtoManual = true;
+        if (e.target.id === 'f-nfn' && e.target.value.trim()) $('#f-nf', box).value = 'sim';
         if (e.target.id === 'f-data' && !pgtoManual && !el('f-pgto-w').hidden) el('f-pgto').value = el('f-data').value;
       }));
 
@@ -484,6 +540,11 @@ const Lanc = {
           const venc = !el('f-venc-w').hidden ? el('f-venc').value : (s.vencimento || '');
           if (s.parcelado && !venc) throw new Error('Informe o vencimento da 1ª parcela.');
           const n = s.parcelado ? +el('f-nparc').value : 0;
+          if (!s.tipo) throw new Error('Selecione se é entrada ou saída.');
+          if (s.parcelado && !(n > 1)) throw new Error('Selecione o número de parcelas.');
+          if (!el('f-cat').value) throw new Error('Selecione a categoria.');
+          if (!el('f-forma').value && !(s.id && !s.forma)) throw new Error('Selecione a ' + (ent() ? 'forma de recebimento.' : 'forma de pagamento.'));
+          meiExige(box, 'f', ent());
           const entrega = el('f-entrega') && el('f-entrega').checked ? parseMoney(el('f-entv').value) : 0;
           if (el('f-entrega') && el('f-entrega').checked && !(entrega > 0)) throw new Error('Informe o valor da taxa de entrega.');
 
@@ -493,7 +554,7 @@ const Lanc = {
           }
           await API.call('lancamentos.save', { id: s.id, tipo: s.tipo, status: s.status, valor: parseMoney(el('f-valor').value),
             descricao, item_id, salvar_catalogo: salvar, contato_id, contato_nome, salvar_contato: salvarC,
-            data: el('f-data').value, vencimento: venc, data_pagamento: !el('f-pgto-w').hidden ? el('f-pgto').value : '', categoria_id: el('f-cat').value, forma: el('f-forma').value,
+            data: el('f-data').value, vencimento: venc, data_pagamento: !el('f-pgto-w').hidden ? el('f-pgto').value : '', categoria_id: el('f-cat').value, forma: el('f-forma').value, natureza: meiLer(box, 'f', ent(), s).natureza, nf: meiLer(box, 'f', ent(), s).nf, nf_numero: meiLer(box, 'f', ent(), s).nf_numero,
             parcelado: !!s.parcelado, parcelas: n, primeira_paga: !!s.primeira_paga, entrega_valor: el('f-entrega') ? (entrega || '') : undefined });
           const recarga = recarregar({ categorias: !!entrega, catalogo: salvar, contatos: salvarC });   // "Taxa de entrega" pode ter sido criada agora; em paralelo e sem segurar a tela
           close(); UI.toast((s.parcelado ? `${n} parcelas lançadas` : 'Lançamento salvo') + (salvar ? ' · item no catálogo' : '') + (salvarC ? ' · contato salvo' : '') + (entrega ? (s.id ? ' · taxa de entrega atualizada' : ' · taxa de entrega lançada') : '')); recarga.then(() => App.refresh());
@@ -524,7 +585,8 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
     const base = soPend ? abertas : Lanc.situacao === 'pago' ? doMes.filter(r => r.status === 'pago') : doMes;
     v.append(h(`<div class="hs"><div class="chips" data-f="tipo"><button data-v="">Tudo</button><button data-v="entrada">Entradas</button><button data-v="saida">Saídas</button></div><i class="sep"></i>
       <div class="chips" data-f="situacao"><button data-v="pendente">${rs.aberto} ${abertas.length}</button><button data-v="pago">${rs.chipPago} ${doMes.filter(r => r.status === 'pago').length}</button></div><i class="sep"></i>
-      <div class="chips"><button class="${Lanc.soEntregas ? 'on' : ''}" data-entregas>Entregas ${base.filter(temEntrega).length}</button></div></div>`));
+      <div class="chips"><button class="${Lanc.soEntregas ? 'on' : ''}" data-entregas>Entregas ${base.filter(temEntrega).length}</button></div><i class="sep"></i>
+      <label class="agr"><span>Agrupar por</span><select data-agr aria-label="Agrupar por">${AGRUPAR.map(([k, t]) => `<option value="${k}"${Lanc.agrupar === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`));
     // tocar de novo na situação ativa desliga o filtro (antes havia o chip "Todas")
     v.addEventListener('click', ev => { const b = ev.target.closest('.chips[data-f="situacao"] button'); if (b && b.dataset.v === Lanc.situacao) { ev.stopImmediatePropagation(); Lanc.situacao = ''; App.refresh(); } }, true);
     bindSeg(v, Lanc, () => App.refresh());
@@ -575,9 +637,13 @@ App.register({ id: 'lancamentos', label: 'Lançamentos', icon: 'list', order: 20
         ${so !== 'saida' ? `<span class="tf-i"><i>${esc(R.e.rotulo)}</i><b class="pos">${brl(R.e.valor)}</b></span>` : ''}${so !== 'entrada' ? `<span class="tf-i"><i>${esc(R.s.rotulo)}</i><b class="neg">${brl(R.s.valor)}</b></span>` : ''}
         ${so === '' ? `<span class="tf-i tf-s"><i>${esc(R.titulo)}</i><b class="${R.valor < 0 ? 'neg' : 'pos'}">${sinal(R.valor)}</b></span>` : ''}`;
       pintaHead();
-      list.innerHTML = vis.length ? lancGrupos(vis).map(g => { const T = lancDiaTotais(g, Lanc.situacao); return `<div class="dia"><span>${diaCurto(g.data)}</span>${T ? `<b class="${T.saldo < 0 ? 'neg' : 'pos'}">${so === 'entrada' ? brl(T.entradas) : so === 'saida' ? brl(T.saidas) : sinal(T.saldo)}</b>` : '<b class="mut">em aberto</b>'}</div>` + (agrupa ? lancPedidos(g.itens) : g.itens).map(itemHtml).join(''); }).join('')
+      const por = Lanc.agrupar, dobra = agrupa && por !== 'produto';   // por produto cada item aparece separado (a venda não é dobrada)
+      const cab = por === 'data' ? g => { const T = lancDiaTotais(g, Lanc.situacao); return `<div class="dia"><span>${diaCurto(g.data)}</span>${T ? `<b class="${T.saldo < 0 ? 'neg' : 'pos'}">${so === 'entrada' ? brl(T.entradas) : so === 'saida' ? brl(T.saidas) : sinal(T.saldo)}</b>` : '<b class="mut">em aberto</b>'}</div>`; }
+        : g => `<div class="dia grp"><span>${esc(g.label)} <i>${(dobra ? lancPedidos(g.itens) : g.itens).length}</i></span><b class="${g.totais.saldo < 0 ? 'neg' : 'pos'}">${so === 'entrada' ? brl(g.totais.entradas) : so === 'saida' ? brl(g.totais.saidas) : sinal(g.totais.saldo)}</b></div>`;
+      list.innerHTML = vis.length ? (por === 'data' ? lancGrupos(vis) : lancGruposPor(vis, por, hoje)).map(g => cab(g) + (dobra ? lancPedidos(g.itens) : g.itens).map(itemHtml).join('')).join('')
       : `<div class="empty">${Lanc.busca || Lanc.soEntregas ? 'Nada encontrado com esse filtro.' : soPend ? 'Nenhuma conta em aberto.' : 'Nenhum lançamento neste período.<br>Toque em + para registrar o primeiro.'}</div>`; };
     pinta();
+    $('[data-agr]', v).onchange = ev => { Lanc.agrupar = ev.target.value; pinta(); };
     $('#l-busca', v).oninput = ev => { Lanc.busca = ev.target.value; rows = lancFiltra(base, Lanc.busca, Lanc.soEntregas, colF()); pinta(); };
     $('[data-entregas]', v).onclick = () => { Lanc.soEntregas = !Lanc.soEntregas; App.refresh(); };
     list.onclick = ev => { const b = ev.target.closest('.item'); if (b) Lanc.abrir(rows.find(r => r.id === b.dataset.id), base); };

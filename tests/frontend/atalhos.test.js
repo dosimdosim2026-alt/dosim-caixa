@@ -44,7 +44,7 @@ describe('REG-052 — card "Atalhos de teclado" em Sobre lista os atalhos cadast
 describe('REG-051 — barra lateral: seções, botão Novo sem tecla, tema só com ícone', () => {
   test('módulos caem em Operação, Cadastros e Sistema', () => {
     const { f } = app();
-    const s = f.eval(`[{ id: 'a' }, { id: 'b', group: 'cadastros' }, { id: 'c', sec: 'sistema' }].map(m => App.secao(m).t)`)
+    const s = f.eval(`[{ id: 'a' }, { id: 'b', group: 'mais', sec: 'cadastros' }, { id: 'c', sec: 'sistema' }].map(m => App.secao(m).t)`)
     ;
     assert.equal(JSON.stringify(s), JSON.stringify(['Operação', 'Cadastros', 'Sistema']));
   });

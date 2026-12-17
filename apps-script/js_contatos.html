@@ -33,7 +33,7 @@ const Contatos = {
   }
 };
 
-App.register({ id: 'contatos', group: 'cadastros', label: 'Contatos', icon: 'users', order: 27,
+App.register({ id: 'contatos', group: 'mais', sec: 'cadastros', desc: 'Clientes e fornecedores', label: 'Contatos', icon: 'users', order: 27,
   async render(v) {
     v.append(topo({ titulo: 'Contatos', busca: Contatos.q, idBusca: 't-busca', placeholder: 'Buscar contato', acao: `<button class="btn primary" data-add>${ico('plus')} Novo contato</button>` }));
     v.append(h(`<div class="seg" data-f="filtro"><button data-v="">Todos</button><button data-v="cliente">Clientes</button><button data-v="fornecedor">Fornecedores</button></div>`));

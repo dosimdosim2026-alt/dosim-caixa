@@ -3,6 +3,17 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.19.0] - 2026-12-16
+
+### Melhorias da plataforma base (1.26 a 1.30) trazidas para o DoSim
+A numeração `REG-060` a `REG-066` vem da base. O **Quadro** da base (1.29) foi criado e removido dentro do mesmo período, por isso não existe aqui. Servidor e tela mudam juntos: `minServidor` passou para 1.19.0, publique o Apps Script **e** a PWA.
+
+- **Relatórios (novo, `REG-061`, `REG-062`, `REG-065`):** tela em Operação, depois do Extrato. Período por Mês, Ano ou Intervalo, comparação com o período anterior e **Exportar** (imprimir/PDF, CSV, copiar tabela). Resultado (saldo, entradas, saídas, ticket médio, gráfico de entradas × saídas por mês **com eixo e valores**, ranking de categorias), Categorias (% e variação), A receber / pagar (com idade da dívida e atalho para o Extrato) e **MEI · RMRB**. Regime de caixa: só o que está pago, na data do pagamento. Rotas novas: `relatorios.resultado` e `relatorios.mei`. Quando uma tela falha ao abrir, aparece uma mensagem amigável com **Tentar de novo**.
+- **Controle MEI (`REG-060`, `REG-062`):** em Ajustes, liga/desliga (**vem desligado**) e limite anual de faturamento (vem vazio; confira o teto vigente com a Receita ou o contador). Ligado, as entradas ganham **Tipo de receita** e **Emitiu nota fiscal?** (com número opcional) e as saídas ganham **Natureza da compra** e **número da nota**. Com o controle desligado, o lançamento fica como era. Colunas novas na aba de lançamentos (`natureza`, `nf`, `nf_numero`) entram sozinhas nas planilhas existentes.
+- **Nada vem marcado por padrão (`REG-060`):** Entrada/Saída, categoria, forma de pagamento/recebimento (lançamento, venda, baixa e baixa em lote do Extrato) e número de parcelas começam em "Selecione…", e salvar exige a escolha. Lançamentos antigos sem forma continuam editáveis.
+- **Agrupar por em Lançamentos (`REG-066`):** Data (padrão), Cliente, Produto, Status ou Categoria, com quantidade e total por grupo. Por Status a ordem é fixa (Vencidos, Vencem em 7 dias, A vencer, Pagos/recebidos).
+- **Celular, aba "Mais" (`REG-063`):** passou a ser uma tela de atalhos em grade, com Cadastros (Catálogo, Contatos, Categorias) e Análise (Relatórios), cada um com a seta **‹ Mais** para voltar. No computador nada muda.
+
 ## [1.18.0] - 2026-12-14
 
 ### Melhorias da plataforma base (1.18 a 1.25) trazidas para o DoSim

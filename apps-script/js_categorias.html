@@ -50,7 +50,7 @@ const Cat = {
   }
 };
 
-App.register({ id: 'categorias', group: 'cadastros', label: 'Categorias', icon: 'tag', order: 30,
+App.register({ id: 'categorias', group: 'mais', sec: 'cadastros', desc: 'Entradas e saídas', label: 'Categorias', icon: 'tag', order: 30,
   async render(v) {
     v.append(topo({ titulo: 'Categorias', acao: `<button class="btn primary" data-add>${ico('plus')} Nova</button>` }));
     await Cat.reload();

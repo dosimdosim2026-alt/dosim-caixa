@@ -11,7 +11,15 @@ function validarLancamento_(p) {
   if (['entrada', 'saida'].indexOf(p.tipo) < 0) throw new Error('Tipo inválido.');
   const cat = Db.list('categorias').filter(function (c) { return c.id === p.categoria_id; })[0];
   if (!cat || cat.tipo !== p.tipo) throw new Error('Selecione uma categoria do mesmo tipo.');
+  const natureza = ['produto', 'servico'].indexOf(p.natureza) > -1 ? p.natureza : '';
+  const numNota = String(p.nf_numero || '').trim().slice(0, 30);
+  const nf = p.tipo === 'entrada' ? (numNota ? 'sim' : (['sim', 'nao'].indexOf(p.nf) > -1 ? p.nf : '')) : '';   // número informado = houve nota
+  if (p.tipo === 'entrada' && settingsGet_().mei_ativo === '1') {                  // controle MEI: o RMRB precisa saber de que tipo é cada entrada
+    if (!natureza) throw new Error('Informe se a entrada é de comércio (produto) ou de serviço.');
+    if (!nf) throw new Error('Informe se foi emitida nota fiscal.');
+  }
   return {
+    natureza: natureza, nf: nf, nf_numero: numNota,
     id: p.id, data: p.data, tipo: p.tipo, categoria_id: p.categoria_id,
     descricao: String(p.descricao || '').trim().slice(0, 200),
     valor: Math.round(valor * 100) / 100,

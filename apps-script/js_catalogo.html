@@ -38,7 +38,7 @@ const Catalogo = {
   }
 };
 
-App.register({ id: 'catalogo', group: 'cadastros', label: 'Catálogo', icon: 'box', order: 25,
+App.register({ id: 'catalogo', group: 'mais', sec: 'cadastros', desc: 'Produtos e serviços', label: 'Catálogo', icon: 'box', order: 25,
   async render(v) {
     v.append(topo({ titulo: 'Catálogo', busca: Catalogo.q, idBusca: 'k-busca', placeholder: 'Buscar no catálogo', acao: `<button class="btn primary" data-add>${ico('plus')} Novo item</button>` }));
     v.append(h(`<div class="seg" data-f="filtro"><button data-v="entrada">Produtos e serviços</button><button data-v="saida">Despesas</button></div>`));
