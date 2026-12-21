@@ -46,3 +46,12 @@ describe('REG-060 — controle MEI: natureza, nota fiscal e limite', () => {
     assert.equal(b.call('settings.save', { mei_limite: '' }).mei_limite, '');
   });
 });
+
+describe('MEI — tipo de receita vem da categoria', () => {
+  test('entrada herda a classificação da categoria, sem precisar informar', () => {
+    const b = loadBackend(); b.call('settings.save', { mei_ativo: '1' });
+    const c = b.call('categorias.save', { nome: 'Serviços', tipo: 'entrada', natureza: 'servico' });
+    const r = b.call('lancamentos.save', Object.assign(base(b), { categoria_id: c.id, nf: 'nao' }));
+    assert.equal(r.natureza, 'servico');
+  });
+});

@@ -23,7 +23,7 @@ describe('REG-060 — formulários: nada vem marcado por padrão e campos do RMR
     assert.match(lanc, /Selecione a forma de recebimento\./);
   });
   test('campos de nota fiscal: entrada exige tipo de receita e nota; saída é opcional', () => {
-    assert.match(lanc, /const meiHtml = pre =>/); assert.match(lanc, /Tipo de receita/); assert.match(lanc, /Natureza da compra \(opcional\)/);
+    assert.match(lanc, /const meiHtml = pre =>/); assert.match(lanc, /catNat/); assert.doesNotMatch(lanc, /Tipo de receita|Natureza da compra/);
     assert.match(lanc, /Emitiu nota fiscal\?/); assert.match(lanc, /Número da nota fiscal \(opcional\)/);
     assert.match(lanc, /meiExige\(box, 'f', ent\(\)\)/); assert.match(lanc, /meiExige\(box, 'v', true\)/);
     assert.match(lanc, /meiOn = \(\) => Store\.config\.mei_ativo === '1'/);

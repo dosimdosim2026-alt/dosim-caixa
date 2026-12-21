@@ -2,20 +2,24 @@
 const Cat = {
   async reload() { Store.categorias = await API.call('categorias.list'); },
   form(item) {
-    const s = Object.assign({ nome: '', tipo: 'saida', cor: '#6366F1', ativo: true }, item || {});
+    const s = Object.assign({ nome: '', tipo: 'saida', cor: '#6366F1', ativo: true, natureza: '' }, item || {});
     const body = `
       <div class="seg" data-f="tipo"><button data-v="entrada">Entrada</button><button data-v="saida">Saída</button></div>
       <label>Nome<input id="c-nome" maxlength="60" placeholder="Ex.: Manutenção"></label>
+      <label id="c-nat-w">Receita de (usado no relatório MEI)<select id="c-nat"><option value="">Perguntar em cada lançamento</option><option value="produto">Comércio / indústria (produto)</option><option value="servico">Serviço</option></select></label>
       <label>Cor<input id="c-cor" type="color"></label>
       <div class="seg" data-f="ativo"><button data-v="true">Ativa</button><button data-v="false">Inativa</button></div>
       <div class="row end">${s.id ? '<button class="btn danger" data-del>Excluir</button>' : ''}<button class="btn primary" data-save>Salvar categoria</button></div>`;
     UI.modal(s.id ? 'Editar categoria' : 'Nova categoria', body, (box, close) => {
       $('#c-nome', box).value = s.nome; $('#c-cor', box).value = s.cor; bindSeg(box, s);
+      $('#c-nat', box).value = s.natureza || '';
+      const pintaNat = () => { $('#c-nat-w', box).hidden = !meiOn() || s.tipo !== 'entrada'; };
+      pintaNat(); box.addEventListener('click', pintaNat);
       const done = msg => async () => { close(); UI.toast(msg); await Cat.reload(); App.refresh(); };
       box.addEventListener('click', async e => {
         const save = e.target.closest('[data-save]'), del = e.target.closest('[data-del]');
         if (save) UI.busy(save, async () => {
-          await API.call('categorias.save', { id: s.id, tipo: s.tipo, ativo: s.ativo, nome: $('#c-nome', box).value, cor: $('#c-cor', box).value });
+          await API.call('categorias.save', { id: s.id, tipo: s.tipo, ativo: s.ativo, nome: $('#c-nome', box).value, cor: $('#c-cor', box).value, natureza: $('#c-nat', box).value });
           await done('Categoria salva')();
         });
         if (del) UI.busy(del, async () => {
@@ -44,7 +48,7 @@ const Cat = {
       if (e.target.closest('[data-cat]')) { close(); fechaForm(); App.go('catalogo'); }
       const ina = e.target.closest('[data-inativa]');
       if (ina) UI.busy(ina, async () => {
-        await API.call('categorias.save', { id: s.id, tipo: s.tipo, ativo: false, nome: s.nome, cor: s.cor }); close(); fechaForm(); UI.toast('Categoria marcada como inativa'); await Cat.reload(); App.refresh();
+        await API.call('categorias.save', { id: s.id, tipo: s.tipo, ativo: false, nome: s.nome, cor: s.cor, natureza: s.natureza }); close(); fechaForm(); UI.toast('Categoria marcada como inativa'); await Cat.reload(); App.refresh();
       });
     }));
   }

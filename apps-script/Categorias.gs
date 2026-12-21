@@ -29,7 +29,8 @@ function categoriasCrud_() {
       return {
         id: p.id, nome: nome.slice(0, 60), tipo: p.tipo,
         cor: /^#[0-9A-Fa-f]{6}$/.test(p.cor) ? p.cor : '#64748B',
-        ativo: p.ativo !== false
+        ativo: p.ativo !== false,
+        natureza: p.tipo === 'entrada' && ['produto', 'servico'].indexOf(p.natureza) > -1 ? p.natureza : ''
       };
     },
     beforeDelete: function (id) {

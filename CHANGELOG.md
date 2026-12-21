@@ -3,6 +3,10 @@
 Regra: cada correção ou funcionalidade entra aqui **e** ganha teste (veja `TESTING.md`).
 Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/regression.test.js`.
 
+## [1.19.1] - 2026-12-21
+
+- **MEI sem campo repetido:** "Tipo de receita" passa a ser definido uma vez na categoria de entrada; o lançamento só pergunta se a categoria não estiver classificada. "Natureza da compra" saiu das saídas. Lançamentos antigos sem classificação herdam a da categoria. Publique o Apps Script **e** a PWA.
+
 ## [1.19.0] - 2026-12-16
 
 ### Melhorias da plataforma base (1.26 a 1.30) trazidas para o DoSim
