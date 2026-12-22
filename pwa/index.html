@@ -1329,26 +1329,29 @@ const diaCurto = iso => { const d = new Date(iso + 'T12:00:00'); return isNaN(d)
 const meiOn = () => Store.config.mei_ativo === '1';
 /** Opção neutra de todo campo de escolha: nada vem marcado, quem lança precisa escolher (evita salvar por engano). */
 const SELECIONE = '<option value="">Selecione…</option>';
-/** Campos do RMRB. Produto/serviço vem da categoria; a pergunta só aparece se a categoria de entrada ainda não foi classificada. */
-const meiHtml = pre => `<div id="${pre}-mei" hidden><div class="two"><label><span id="${pre}-nat-l"></span><select id="${pre}-nat"></select></label>
+/** Campos do RMRB, sem repetir pergunta: o tipo de receita vem da CATEGORIA (só aparece quando a categoria ainda não tem; a resposta fica salva nela).
+ *  Nota fiscal: entrada pergunta "Emitiu?" e só mostra o número se emitiu; saída tem só o número (opcional). */
+const meiHtml = pre => `<div id="${pre}-mei" hidden><div class="two" id="${pre}-row"><label id="${pre}-nat-w"><span>Essa receita é de</span><select id="${pre}-nat"></select></label>
   <label id="${pre}-nf-w"><span>Emitiu nota fiscal?</span><select id="${pre}-nf"><option value="nao" selected>Não</option><option value="sim">Sim</option></select></label></div>
-  <label id="${pre}-nfn-w"><span>Número da nota fiscal (opcional)</span><input id="${pre}-nfn" maxlength="30" autocomplete="off"></label></div>`;
-const catNat = id => (Store.categorias.find(c => c.id === id) || {}).natureza || '';
+  <label id="${pre}-nfn-w"><span id="${pre}-nfn-l">Número da nota fiscal (opcional)</span><input id="${pre}-nfn" maxlength="30" autocomplete="off"></label></div>`;
+const meiCat = (box, pre) => { const c = $('#' + pre + '-cat', box); return c ? Store.categorias.find(k => k.id === c.value) : null; };
 const meiPinta = (box, pre, ent) => {
   const el = id => $('#' + pre + '-' + id, box); $('#' + pre + '-mei', box).hidden = !meiOn();
-  const v = el('nat').value, pede = ent && !catNat(el('cat').value); el('nat-l').textContent = 'Essa receita é de';
+  box.dataset['mei' + pre] = ent ? '1' : '';
+  if (!box.dataset['meib' + pre]) { box.dataset['meib' + pre] = '1'; const c = $('#' + pre + '-cat', box); if (c) c.addEventListener('change', () => meiPinta(box, pre, !!box.dataset['mei' + pre])); el('nf').addEventListener('change', () => meiPinta(box, pre, !!box.dataset['mei' + pre])); }
+  const v = el('nat').value;
   el('nat').innerHTML = '<option value="">Selecione…</option><option value="produto">Comércio / indústria (produto)</option><option value="servico">Serviço</option>'; el('nat').value = v;
-  el('nat').closest('label').hidden = !pede;
-  $('.two', $('#' + pre + '-mei', box)).style.gridTemplateColumns = pede ? '' : '1fr';
-  el('nf-w').hidden = !ent;
+  const c = meiCat(box, pre), pergunta = ent && !!c && !(c.mei_natureza === 'produto' || c.mei_natureza === 'servico');   // categoria sem tipo definido: pergunta (uma vez)
+  el('nat-w').hidden = !pergunta; el('nf-w').hidden = !ent;
+  el('row').hidden = !pergunta && !ent; el('row').style.gridTemplateColumns = pergunta && ent ? '' : '1fr';
+  el('nfn-w').hidden = ent && el('nf').value !== 'sim'; el('nfn-l').textContent = ent ? 'Número da nota fiscal (opcional)' : 'Número da nota fiscal de compra (opcional)';
 };
-const meiLer = (box, pre, ent, r) => { const el = id => $('#' + pre + '-' + id, box); return meiOn() ? { natureza: ent ? catNat(el('cat').value) || el('nat').value : r.natureza || '', nf: ent ? (el('nfn').value.trim() ? 'sim' : el('nf').value) : '', nf_numero: el('nfn').value.trim() } : { natureza: r.natureza || '', nf: r.nf || '', nf_numero: r.nf_numero || '' }; };
+const meiLer = (box, pre, ent, r) => { const el = id => $('#' + pre + '-' + id, box); return meiOn() ? { natureza: ent && !el('nat-w').hidden ? el('nat').value : '', nf: ent ? (el('nfn').value.trim() ? 'sim' : el('nf').value) : '', nf_numero: ent && el('nf').value !== 'sim' ? '' : el('nfn').value.trim() } : { natureza: r.natureza || '', nf: r.nf || '', nf_numero: r.nf_numero || '' }; };
 const meiExige = (box, pre, ent) => {
   if (!meiOn() || !ent) return; const el = id => $('#' + pre + '-' + id, box);
-  if (!catNat(el('cat').value) && !el('nat').value) throw new Error('Informe se a entrada é de comércio (produto) ou de serviço.');
-  if (!el('nf').value) throw new Error('Informe se foi emitida nota fiscal.');
+  if (!el('nat-w').hidden && !el('nat').value) throw new Error('Informe se a receita é de comércio (produto) ou de serviço.');
 };
-const meiPreenche = (box, pre, r) => { const el = id => $('#' + pre + '-' + id, box); el('nat').value = r.natureza || ''; el('nf').value = r.nf || 'nao'; el('nfn').value = r.nf_numero || ''; };
+const meiPreenche = (box, pre, r) => { const el = id => $('#' + pre + '-' + id, box); el('nat').value = ''; el('nf').value = r.nf === 'sim' || r.nf_numero ? 'sim' : 'nao'; el('nfn').value = r.nf_numero || ''; };
 const temEntrega = r => Number(r.taxa) > 0 || !!r.venda_id;
 /** Dias que o lançamento está esperando (desde a data da venda/compra até hoje; nunca negativo). */
 function diasEspera(iso, hoje) {
@@ -1512,8 +1515,6 @@ function vendaForm(rows, inicial) {
     el('v-cat').innerHTML = SELECIONE + Store.categorias.filter(c => c.tipo === 'entrada' && c.ativo !== false && (c.nome !== 'Taxa de entrega' || c.id === s.categoria_id)).map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
     if (s.categoria_id) el('v-cat').value = s.categoria_id;
     meiPinta(box, 'v', true); meiPreenche(box, 'v', s); meiPinta(box, 'v', true);
-    el('v-cat').addEventListener('change', () => meiPinta(box, 'v', true));
-    box.addEventListener('input', e => { if (e.target.id === 'v-nfn' && e.target.value.trim()) $('#v-nf', box).value = 'sim'; });
     const fillContatos = () => {
       el('v-cont-l').textContent = 'Cliente' + (exigido() ? '' : ' (opcional)');
       el('v-cont').innerHTML = `<option value="">${exigido() ? 'Selecione…' : 'Não informar'}</option>` + clientes().map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('') + `<option value="${OUTRO}">Outro (digitar manualmente)</option>`;
@@ -1565,7 +1566,7 @@ function vendaForm(rows, inicial) {
       const row = b.closest('[data-i]'), it = s.itens[+row.dataset.i], c = Store.catalogo.find(x => x.id === b.dataset.pick); if (!c) return;
       it.item_id = c.id; it.descricao = c.nome; $('[data-k="busca"]', row).value = c.nome; $('.sugest', row).hidden = true;
       if (c.preco !== '' && !it.valor_unit) { it.valor_unit = Number(c.preco); $('[data-k="un"]', row).value = moneyFmt(c.preco); }
-      if (c.categoria_id && s.itens.length === 1 && Store.categorias.some(k => k.id === c.categoria_id && k.tipo === 'entrada' && k.ativo)) { el('v-cat').value = c.categoria_id; meiPinta(box, 'v', true); }
+      if (c.categoria_id && s.itens.length === 1 && Store.categorias.some(k => k.id === c.categoria_id && k.tipo === 'entrada' && k.ativo)) el('v-cat').value = c.categoria_id;
       resumo(); $('[data-k="qtd"]', row).focus();
     });
     el('v-data').addEventListener('change', () => { if (!rows.length) { if (s.status === 'pago') el('v-pgto').value = el('v-data').value; } });
@@ -1717,7 +1718,6 @@ const Lanc = {
       let pgtoManual = !!s.data_pagamento || !!(s.id && originalStatus === 'pendente');   // 1ª vez: acompanha a data do lançamento
       if (el('f-nparc')) el('f-nparc').value = String(s.nparc);
       meiPreenche(box, 'f', s);
-      el('f-cat').addEventListener('change', () => meiPinta(box, 'f', ent()));
       if (el('f-entrega') && s.taxa > 0) { el('f-entrega').checked = true; el('f-entv').value = moneyFmt(s.taxa); }   // editar venda que tem taxa
 
       const fillCats = () => {
@@ -2526,24 +2526,22 @@ App.register({ id: 'contatos', group: 'mais', sec: 'cadastros', desc: 'Clientes 
 const Cat = {
   async reload() { Store.categorias = await API.call('categorias.list'); },
   form(item) {
-    const s = Object.assign({ nome: '', tipo: 'saida', cor: '#6366F1', ativo: true, natureza: '' }, item || {});
+    const s = Object.assign({ nome: '', tipo: 'saida', cor: '#6366F1', ativo: true }, item || {});
     const body = `
       <div class="seg" data-f="tipo"><button data-v="entrada">Entrada</button><button data-v="saida">Saída</button></div>
       <label>Nome<input id="c-nome" maxlength="60" placeholder="Ex.: Manutenção"></label>
-      <label id="c-nat-w">Receita de (usado no relatório MEI)<select id="c-nat"><option value="">Perguntar em cada lançamento</option><option value="produto">Comércio / indústria (produto)</option><option value="servico">Serviço</option></select></label>
       <label>Cor<input id="c-cor" type="color"></label>
+      <label id="c-mei-w" hidden><span>No MEI, esta receita é de</span><select id="c-mei"><option value="">Perguntar no primeiro lançamento</option><option value="produto">Comércio / indústria (produto)</option><option value="servico">Serviço</option></select></label>
       <div class="seg" data-f="ativo"><button data-v="true">Ativa</button><button data-v="false">Inativa</button></div>
       <div class="row end">${s.id ? '<button class="btn danger" data-del>Excluir</button>' : ''}<button class="btn primary" data-save>Salvar categoria</button></div>`;
     UI.modal(s.id ? 'Editar categoria' : 'Nova categoria', body, (box, close) => {
-      $('#c-nome', box).value = s.nome; $('#c-cor', box).value = s.cor; bindSeg(box, s);
-      $('#c-nat', box).value = s.natureza || '';
-      const pintaNat = () => { $('#c-nat-w', box).hidden = !meiOn() || s.tipo !== 'entrada'; };
-      pintaNat(); box.addEventListener('click', pintaNat);
+      $('#c-nome', box).value = s.nome; $('#c-cor', box).value = s.cor; $('#c-mei', box).value = s.mei_natureza || ''; bindSeg(box, s);
+      const meiVis = () => { $('#c-mei-w', box).hidden = !(Store.config.mei_ativo === '1' && s.tipo === 'entrada'); }; meiVis(); box.addEventListener('click', () => setTimeout(meiVis, 0));
       const done = msg => async () => { close(); UI.toast(msg); await Cat.reload(); App.refresh(); };
       box.addEventListener('click', async e => {
         const save = e.target.closest('[data-save]'), del = e.target.closest('[data-del]');
         if (save) UI.busy(save, async () => {
-          await API.call('categorias.save', { id: s.id, tipo: s.tipo, ativo: s.ativo, nome: $('#c-nome', box).value, cor: $('#c-cor', box).value, natureza: $('#c-nat', box).value });
+          await API.call('categorias.save', { id: s.id, tipo: s.tipo, ativo: s.ativo, nome: $('#c-nome', box).value, cor: $('#c-cor', box).value, mei_natureza: s.tipo === 'entrada' ? $('#c-mei', box).value : '' });
           await done('Categoria salva')();
         });
         if (del) UI.busy(del, async () => {
@@ -2572,7 +2570,7 @@ const Cat = {
       if (e.target.closest('[data-cat]')) { close(); fechaForm(); App.go('catalogo'); }
       const ina = e.target.closest('[data-inativa]');
       if (ina) UI.busy(ina, async () => {
-        await API.call('categorias.save', { id: s.id, tipo: s.tipo, ativo: false, nome: s.nome, cor: s.cor, natureza: s.natureza }); close(); fechaForm(); UI.toast('Categoria marcada como inativa'); await Cat.reload(); App.refresh();
+        await API.call('categorias.save', { id: s.id, tipo: s.tipo, ativo: false, nome: s.nome, cor: s.cor }); close(); fechaForm(); UI.toast('Categoria marcada como inativa'); await Cat.reload(); App.refresh();
       });
     }));
   }

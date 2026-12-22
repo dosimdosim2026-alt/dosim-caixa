@@ -26,12 +26,14 @@ function categoriasCrud_() {
       const nome = String(p.nome || '').trim();
       if (!nome) throw new Error('Informe o nome da categoria.');
       if (['entrada', 'saida'].indexOf(p.tipo) < 0) throw new Error('Tipo inválido.');
-      return {
+      const out = {
         id: p.id, nome: nome.slice(0, 60), tipo: p.tipo,
         cor: /^#[0-9A-Fa-f]{6}$/.test(p.cor) ? p.cor : '#64748B',
-        ativo: p.ativo !== false,
-        natureza: p.tipo === 'entrada' && ['produto', 'servico'].indexOf(p.natureza) > -1 ? p.natureza : ''
+        ativo: p.ativo !== false
       };
+      // Controle MEI: tipo de receita da categoria (a venda/lançamento herda daqui e não pergunta de novo). Só grava se veio na chamada.
+      if ('mei_natureza' in p) out.mei_natureza = p.tipo === 'entrada' && ['produto', 'servico'].indexOf(p.mei_natureza) > -1 ? p.mei_natureza : '';
+      return out;
     },
     beforeDelete: function (id) {
       const u = categoriaUso_(id);

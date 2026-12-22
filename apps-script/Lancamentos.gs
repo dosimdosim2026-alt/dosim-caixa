@@ -11,13 +11,15 @@ function validarLancamento_(p) {
   if (['entrada', 'saida'].indexOf(p.tipo) < 0) throw new Error('Tipo inválido.');
   const cat = Db.list('categorias').filter(function (c) { return c.id === p.categoria_id; })[0];
   if (!cat || cat.tipo !== p.tipo) throw new Error('Selecione uma categoria do mesmo tipo.');
-  // Nas entradas a categoria classificada manda; o valor enviado só vale para categoria sem classificação.
-  const natureza = (p.tipo === 'entrada' && cat.natureza) || (['produto', 'servico'].indexOf(p.natureza) > -1 ? p.natureza : '');
+  const meiOn = p.tipo === 'entrada' && settingsGet_().mei_ativo === '1';
+  const valida = function (n) { return ['produto', 'servico'].indexOf(n) > -1 ? n : ''; };
+  // Tipo de receita: o que veio do formulário; senão, o da categoria (assim não se pergunta duas vezes a mesma coisa).
+  const natureza = valida(p.natureza) || (p.tipo === 'entrada' ? valida(cat.mei_natureza) : '');
   const numNota = String(p.nf_numero || '').trim().slice(0, 30);
-  const nf = p.tipo === 'entrada' ? (numNota ? 'sim' : (['sim', 'nao'].indexOf(p.nf) > -1 ? p.nf : '')) : '';   // número informado = houve nota
-  if (p.tipo === 'entrada' && settingsGet_().mei_ativo === '1') {                  // controle MEI: o RMRB precisa saber de que tipo é cada entrada
+  const nf = p.tipo === 'entrada' ? (numNota ? 'sim' : (['sim', 'nao'].indexOf(p.nf) > -1 ? p.nf : (meiOn ? 'nao' : ''))) : '';   // número informado = houve nota
+  if (meiOn) {                                                                    // controle MEI: o RMRB precisa saber de que tipo é cada entrada
     if (!natureza) throw new Error('Informe se a entrada é de comércio (produto) ou de serviço.');
-    if (!nf) throw new Error('Informe se foi emitida nota fiscal.');
+    if (!valida(cat.mei_natureza)) Db.update('categorias', cat.id, { mei_natureza: natureza });   // aprende uma vez: da próxima vez a categoria já resolve
   }
   return {
     natureza: natureza, nf: nf, nf_numero: numNota,

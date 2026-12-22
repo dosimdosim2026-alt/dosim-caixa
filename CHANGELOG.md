@@ -5,7 +5,14 @@ Correções citam o ID do teste de regressão (`REG-nnn`) em `tests/regression/r
 
 ## [1.19.1] - 2026-12-21
 
-- **MEI sem campo repetido:** "Tipo de receita" passa a ser definido uma vez na categoria de entrada; o lançamento só pergunta se a categoria não estiver classificada. "Natureza da compra" saiu das saídas. Lançamentos antigos sem classificação herdam a da categoria. Publique o Apps Script **e** a PWA.
+### Menos campos repetidos no Controle MEI (REG-067)
+Antes, ao lançar uma entrada com o controle MEI ligado, o formulário perguntava a **Categoria** e também "**Essa receita é de**" (comércio ou serviço), duas formas de dizer a mesma coisa. Agora cada informação é pedida uma vez só:
+- **Tipo de receita vem da categoria.** Em **Categorias** (entradas) há o campo "No MEI, esta receita é de" (Comércio / indústria ou Serviço). A venda e o lançamento herdam esse valor e **não perguntam mais nada**.
+- **Aprende sozinho.** Se a categoria ainda não tem tipo, o formulário pergunta **só naquela vez** e grava a resposta na categoria. Dali em diante, a categoria resolve. Escolher outro tipo num lançamento específico continua possível e não muda o padrão da categoria.
+- **Nota fiscal sem repetição:** "Emitiu nota fiscal?" já vem em **Não**; o campo do número só aparece quando a resposta é **Sim**. Se o número for digitado, vale como emitida. Nas **saídas** fica só o "Número da nota fiscal de compra (opcional)".
+- **Saídas:** saiu o campo "Natureza da compra", que nenhum relatório usava.
+- Sem "Selecione…" extra quando não há o que escolher: venda de categoria já definida mostra apenas "Emitiu nota fiscal?".
+- Impacto: lançamentos antigos e o RMRB não mudam (o tipo continua gravado em cada lançamento). `categorias` ganha a coluna `mei_natureza`, acrescentada sozinha às planilhas existentes. Com o controle MEI desligado, nada muda. `minServidor` passou para 1.19.1: publique o Apps Script **e** a PWA.
 
 ## [1.19.0] - 2026-12-16
 

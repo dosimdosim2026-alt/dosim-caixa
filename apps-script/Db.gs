@@ -1,6 +1,6 @@
 /** Camada de dados genérica: cada aba da planilha = uma "tabela" definida em SCHEMAS. */
 const SCHEMAS = {
-  categorias:  ['id', 'nome', 'tipo', 'cor', 'ativo', 'criado_em', 'natureza'],
+  categorias:  ['id', 'nome', 'tipo', 'cor', 'ativo', 'criado_em', 'mei_natureza'],
   // Novas colunas entram SEMPRE no fim: abas já existentes são migradas automaticamente.
   lancamentos: ['id', 'data', 'tipo', 'categoria_id', 'descricao', 'valor', 'status', 'criado_em', 'forma', 'item_id', 'contato_id', 'contato_nome', 'vencimento', 'parcela', 'parcelas', 'grupo_id', 'data_pagamento', 'venda_id', 'quantidade', 'valor_unit', 'pedido_id', 'pedido_num', 'natureza', 'nf', 'nf_numero'],
   catalogo:    ['id', 'tipo', 'nome', 'categoria_id', 'preco', 'ativo', 'criado_em'],

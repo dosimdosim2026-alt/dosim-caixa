@@ -77,15 +77,13 @@ function relatoriosRoutes_() {
       const cfg = settingsGet_(), lim = Number(cfg.mei_limite), limite = cfg.mei_limite !== '' && lim > 0 ? lim : null;
       const meses = [], pagos = relPagos_().filter(function (x) { return x.k.slice(0, 4) === ano; });
       let acum = 0;
-      const natCat = {}; Db.list('categorias').forEach(function (c) { natCat[c.id] = c.natureza || ''; });
       for (let m = 1; m <= 12; m++) {
         const mm = (m < 10 ? '0' : '') + m, o = { mes: ano + '-' + mm, prod_sem: 0, serv_sem: 0, prod_com: 0, serv_com: 0, sem_class: 0, total: 0, acumulado: 0, pct: null, compras_qtd: 0, compras_valor: 0 };
         pagos.forEach(function (x) {
           if (x.k.slice(5, 7) !== mm) return;
           if (x.r.tipo === 'entrada') {
-            const nat = x.r.natureza || natCat[x.r.categoria_id];   // lançamentos antigos herdam da categoria
-            const k = nat === 'produto' && x.r.nf === 'nao' ? 'prod_sem' : nat === 'servico' && x.r.nf === 'nao' ? 'serv_sem'
-              : nat === 'produto' && x.r.nf === 'sim' ? 'prod_com' : nat === 'servico' && x.r.nf === 'sim' ? 'serv_com' : 'sem_class';
+            const k = x.r.natureza === 'produto' && x.r.nf === 'nao' ? 'prod_sem' : x.r.natureza === 'servico' && x.r.nf === 'nao' ? 'serv_sem'
+              : x.r.natureza === 'produto' && x.r.nf === 'sim' ? 'prod_com' : x.r.natureza === 'servico' && x.r.nf === 'sim' ? 'serv_com' : 'sem_class';
             o[k] += x.v; o.total += x.v;
           } else if (String(x.r.nf_numero || '').trim()) { o.compras_qtd++; o.compras_valor += x.v; }
         });
